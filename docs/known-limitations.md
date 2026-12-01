@@ -53,10 +53,11 @@ reference distinction and its execution budgets.
 
 Directed wire cells attenuate by one signal unit per hop. A long unregenerated
 channel eventually falls below a logic threshold. Crossings require explicit
-geometric design; adjacent wire directions and input/output ports matter. Clocks
-use the global simulation tick with a per-cell period, so their phases are
-synchronized by this model rather than arising from an independently powered
-physical oscillator.
+geometric design; adjacent wire directions and input/output ports matter. The
+dedicated CLOCK material uses the global simulation tick with a per-cell period,
+so equal-period CLOCK cells are synchronized by this model. The separate
+falling-particle clock derives its finite pulse train from moving grains and
+contains no CLOCK, SOURCE or PROGRAM cell; it is not a perpetual oscillator.
 
 ## Active matter does not imply biological life
 

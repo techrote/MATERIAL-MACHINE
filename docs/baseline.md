@@ -28,7 +28,9 @@ semantics: <https://tc39.es/ecma262/2026/>.
 
 ## Initial platform
 
-Cloud Linux x86-64; Node 24.22.3; npm 11.19.1; Python 3.12.14; Chromium available.
+Cloud Linux x86-64; Node 24.22.3; npm 11.19.1; Python 3.12.14. A Chromium launcher
+path was present, but its executable was later found missing. Actual interactive
+qualification uses the explicitly installed CI browser.
 No owner Windows machine or physical device is available. Exact qualification
 records supersede this opening environment inventory.
 

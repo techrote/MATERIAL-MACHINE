@@ -97,3 +97,74 @@ test('world and replay import limits count UTF-8 bytes rather than string charac
   assert.doesNotThrow(()=>checkImportBytes('small \u20ac document'));
   assert.doesNotThrow(()=>checkImportBytes('small \u{1f30d} document'));
 });
+
+test('replay export and import enforce the same elapsed-tick limit',()=>{
+  const w=createWorld({width:1,height:1}),recorder=new InputRecorder(w);
+  w.step(100000);
+  const admitted=recorder.document(w);
+  assert.equal(runReplay(admitted).hash,w.hash());
+  w.step();
+  const unchanged=w.hash();
+  assert.throws(()=>recorder.document(w),/tick budget.*Save a snapshot/);
+  assert.throws(()=>runReplay({...admitted,endTick:100001}),/tick budget/);
+  assert.equal(w.hash(),unchanged);
+  assert.equal(recorder.events.length,0);
+});
+
+test('replay export and import share the exact cell-tick work boundary',()=>{
+  const w=createWorld({width:100,height:100}),recorder=new InputRecorder(w);
+  // This fixture exercises work admission; it need not execute 100 million
+  // empty cell-ticks to place a serializable empty world at the boundary.
+  w.tickCount=10000;
+  const admitted=recorder.document(w);
+  assert.equal(admitted.endTick,10000);
+  w.tickCount=10001;
+  const unchanged=w.hash();
+  assert.throws(()=>recorder.document(w),/cell-tick work budget.*Save a snapshot/);
+  assert.throws(()=>runReplay({...admitted,endTick:10001}),/cell-tick work budget/);
+  assert.equal(w.hash(),unchanged);
+});
+
+test('exported replays own their initial state and events independently of the recorder',()=>{
+  const w=createWorld({width:4,height:4}),recorder=new InputRecorder(w);
+  const first=recorder.document(w),firstText=JSON.stringify(first);
+  w.step();
+  recorder.apply(w,{op:'paint',x:1,y:1,material:MAT.SAND,props:{state:3}});
+  assert.equal(JSON.stringify(first),firstText,'later recording must not change an earlier export');
+  assert.equal(runReplay(firstText).hash,first.finalHash);
+  const second=recorder.document(w);
+  second.initial.runs[0][1]=MAT.WATER;
+  second.events[0].props.state=65535;
+  second.events.push({tick:999,op:'erase',x:0,y:0});
+  const third=recorder.document(w);
+  assert.equal(third.events.length,1);
+  assert.equal(third.events[0].props.state,3);
+  assert.equal(runReplay(JSON.stringify(third)).hash,w.hash());
+  assert.ok(w.audit().ok);
+});
+
+test('non-plain input properties are refused atomically before painting or recording',()=>{
+  const w=createWorld({width:4,height:4}),recorder=new InputRecorder(w),before=w.hash();
+  const malformed=[new Date('2026-01-01'),new Number(3),new String('value'),new Map(),new Set(),null,[],Object.create(null),Object.create({state:1})];
+  for(const props of malformed){
+    const event={op:'paint',x:1,y:1,material:MAT.SAND,props};
+    assert.throws(()=>applyInput(w,event),/plain object/);
+    assert.throws(()=>recorder.apply(w,event),/plain object/);
+    assert.equal(w.hash(),before);
+    assert.equal(recorder.events.length,0);
+  }
+  recorder.apply(w,{op:'paint',x:1,y:1,material:MAT.SAND,props:{state:3}});
+  assert.equal(runReplay(JSON.stringify(recorder.document(w))).hash,w.hash());
+  assert.ok(w.audit().ok);
+});
+
+test('replay reports expected-hash verification separately from unpinned execution',()=>{
+  const w=createWorld({width:4,height:4}),recorder=new InputRecorder(w),pinned=recorder.document(w);
+  const expected=runReplay(pinned);
+  assert.equal(expected.verified,true);
+  const unpinned=structuredClone(pinned);delete unpinned.finalHash;
+  const executed=runReplay(unpinned);
+  assert.equal(executed.verified,false);
+  assert.equal(executed.hash,expected.hash);
+  assert.throws(()=>runReplay({...pinned,finalHash:'0000000000000000'}),/Replay hash mismatch/);
+});

@@ -9,7 +9,7 @@ const $ = id => document.getElementById(id);
 const renderer = new WorldRenderer($('world'), $('world-stage'));
 let world, experiment, recorder, running = false, selected = MAT.WIRE;
 let probe = null, pinned = false, checkpoint = null, painting = false, erase = false, lastPoint = null;
-let dirty = true, lastFrame = 0, accumulator = 0, lastMetrics = 0, toastTimer;
+let dirty = true, lastFrame = 0, accumulator = 0, lastMetrics = 0, toastTimer, measuredHash = null;
 
 function toast(message, error = false) {
   $('toast').textContent = message; $('toast').classList.toggle('error', error); $('toast').hidden = false;
@@ -72,6 +72,8 @@ function setupActions() {
 function loadScene(id, seed) {
   const next = instantiateExperiment(id, seed === undefined ? {} : { seed });
   setRunning(false); world = next.world; experiment = next.experiment;
+  $('scene').querySelector('option[value="imported"]')?.remove();
+  $('reseed').disabled = false; $('seed').disabled = false;
   recorder = new InputRecorder(world, experiment.name); checkpoint = null; pinned = false; probe = null;
   $('rewind').disabled = true; $('scene').value = experiment.id; $('seed').value = world.seed;
   $('scene-description').textContent = experiment.description;
@@ -81,7 +83,10 @@ function loadScene(id, seed) {
   return world;
 }
 function showInspector() {
-  if (!probe || world.index(probe.x, probe.y) < 0) return;
+  if (!probe || world.index(probe.x, probe.y) < 0) {
+    $('inspector').hidden = true; $('inspector-empty').hidden = false;
+    $('inspect-position').textContent = '—'; return;
+  }
   const i = world.index(probe.x, probe.y), m = MATERIALS[world.material[i]];
   $('inspect-position').textContent = `${probe.x},${probe.y}${pinned ? ' PINNED' : ''}`;
   $('inspector-empty').hidden = true; $('inspector').hidden = false;
@@ -108,7 +113,9 @@ function updateMetrics(hash = false) {
   $('experiment-status').textContent = passed ? 'CRITERIA MET' : experiment.ticks && world.tickCount >= experiment.ticks ? 'CRITERIA NOT MET' : 'OBSERVING';
   const audit = world.audit(); $('balance-status').textContent = audit.ok ? 'Balance accounted' : 'UNEXPLAINED BALANCE CHANGE';
   $('balance-status').style.color = audit.ok ? '#79b69e' : '#f4a48e';
-  $('state-hash').textContent = hash ? world.hash() : 'Measure current state →';
+  if (hash) measuredHash = { world, tick: world.tickCount, hash: world.hash() };
+  $('state-hash').textContent = measuredHash?.world === world && measuredHash.tick === world.tickCount
+    ? measuredHash.hash : 'Measure current state →';
   showInspector();
 }
 function advance(count = 1) {
@@ -119,6 +126,7 @@ function brushProperties() {
     resource: Number($('brush-resource').value), temperature: Number($('brush-temperature').value), program: Number($('brush-program').value) };
 }
 function paint(point) {
+  measuredHash = null;
   const radius = Math.floor(Number($('brush-size').value) / 2), props = brushProperties();
   for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
     const x = point.x + dx, y = point.y + dy;
@@ -131,25 +139,30 @@ function stroke(from, to) {
   const length = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
   for (let n = 0; n <= length; n++) paint({ x: Math.round(from.x + (to.x - from.x) * n / Math.max(1, length)), y: Math.round(from.y + (to.y - from.y) * n / Math.max(1, length)) });
 }
-function download(name, document) {
-  const blob = new Blob([JSON.stringify(document, null, 2) + '\n'], { type: 'application/json' });
-  const url = URL.createObjectURL(blob), link = documentElement('a');
+function download(name, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' });
+  const url = URL.createObjectURL(blob), link = document.createElement('a');
   link.href = url; link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   log(`Saved ${name}`);
 }
-function documentElement(tag) { return document.createElement(tag); }
 function installImported(next, name) {
   setRunning(false); world = next; probe = null; pinned = false; checkpoint = null; $('rewind').disabled = true;
   experiment = { id: 'imported', name, description: 'Imported material state. Historical experiment telemetry is reset; authoritative cell state and tick are preserved.',
     measure: w => ({ occupied: w.measure().occupied, resources: w.measure().resource }), annotations: [] };
-  recorder = new InputRecorder(world, name); $('scene').value = ''; $('seed').value = world.seed;
+  recorder = new InputRecorder(world, name);
+  $('scene').querySelector('option[value="imported"]')?.remove();
+  const importedOption = document.createElement('option'); importedOption.value = 'imported';
+  importedOption.textContent = name; importedOption.disabled = true; $('scene').append(importedOption);
+  $('scene').value = 'imported'; $('seed').value = world.seed;
+  $('reseed').disabled = true; $('seed').disabled = true;
   $('scene-description').textContent = experiment.description; $('scene-category').textContent = 'Imported';
   $('world-size').textContent = `${world.width} × ${world.height}`; setupActions(); renderer.resize(world); updateMetrics(true); dirty = true; log(`Loaded ${name}`);
 }
 function importDocument(text) {
   const doc = typeof text === 'string' ? JSON.parse(text) : text;
   if (doc.schema === 'material-machine/replay') {
-    const result = runReplay(text); installImported(result.world, 'Replayed experiment'); toast('Input stream replayed; final hash verified.');
+    const result = runReplay(text); installImported(result.world, 'Replayed experiment');
+    toast(result.verified ? 'Input stream replayed; final hash verified.' : 'Input stream replayed; no expected final hash was supplied.');
   } else {
     const result = decodeWorld(text); installImported(result.world, result.name); toast(`Loaded ${result.kind}.`);
   }
@@ -255,7 +268,10 @@ function frame(now) {
   if (now - lastMetrics > 250) { updateMetrics(false); lastMetrics = now; }
   requestAnimationFrame(frame);
 }
-loadScene(new URLSearchParams(location.search).get('scene') ?? 'material-computer');
+const requestedScene = new URLSearchParams(location.search).get('scene');
+const validScene = requestedScene === null || EXPERIMENTS.some(e => e.id === requestedScene);
+loadScene(validScene ? requestedScene ?? 'material-computer' : 'material-computer');
+if (!validScene) { toast('Unknown requested scene. Loaded the material computer.', true); log('Rejected unknown scene parameter'); }
 $('loading').hidden = true;
 // Public inspection surface for repeatable browser qualification; no extra solver.
 window.materialLab = {

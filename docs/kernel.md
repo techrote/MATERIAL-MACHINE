@@ -22,9 +22,12 @@ drives the world.
 This is exactly **10 bytes per cell of universal state**. Width, height, seed,
 completed tick count and programme library are also authoritative. Solver scratch,
 chunk flags, inventory, accounting, timings and renderer state are separate.
-`memoryUsage()` reports typed-array storage including scratch; it does not count
-JavaScript object/array, programme, renderer or runtime overhead. The 10-byte
-state figure is not total process memory.
+`memoryUsage()` reports World-owned typed-array storage, including kernel scratch.
+Material-system buffers held in closures are reported separately through each
+system's `scratchBytes()` method; `tools/bench.mjs` adds them under
+`knownSimulationTypedArrayBytes`. These figures do not count JavaScript
+object/array, programme, renderer or runtime overhead. The 10-byte state figure
+is not total process memory.
 
 Dimensions are bounded to 1..4096 per axis and at most 1,048,576 cells. These are
 allocation limits, not a claim that every allowed world runs interactively.

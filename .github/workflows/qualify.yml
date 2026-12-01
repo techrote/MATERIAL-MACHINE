@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: genesis-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   reference:
     strategy:
@@ -16,6 +19,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
@@ -30,10 +35,33 @@ jobs:
         with:
           name: experiments-${{ matrix.os }}-node${{ matrix.node }}
           path: experiment-results.json
+  cross-runtime-determinism:
+    needs: reference
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: experiments-*
+          path: .qualification/runtimes
+      - name: Compare all reference checkpoint sequences
+        run: node tools/compare-runtimes.mjs .qualification/runtimes .qualification/cross-runtime.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: determinism-${{ github.event.pull_request.head.sha || github.sha }}
+          path: .qualification/cross-runtime.json
+          include-hidden-files: true
   package-and-browser:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -50,7 +78,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: material-machine-evaluation-${{ github.sha }}
+          name: material-machine-evaluation-${{ github.event.pull_request.head.sha || github.sha }}
           include-hidden-files: true
           path: |
             dist/
