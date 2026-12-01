@@ -251,4 +251,3 @@ transport, stronger developmental positional information, multi-cell repair
 protocols with explicit ambiguity handling, and mechanically meaningful bonds.
 The existing conservative integer transport and one-cell repair should remain
 available as comprehensible reference models.
-
