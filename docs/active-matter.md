@@ -151,13 +151,15 @@ programs.
 | morphogenesis-inhibition | 48 × 36 | 2203 | 120 | Matched tips distinguish local inhibition from ordinary growth |
 | starvation-control | 32 × 24 | 99 | 240 | A deliberately unsuccessful growth regime remains dormant |
 
-The final successful local active-lane run before the execution-host interruption
-reported the following observations. These are development evidence; exact
-delivered-source qualification belongs to the final repository CI campaign.
+The latest local active-lane development run, after host recovery and the
+flagship's finite seed-reserve increase, reported the following observations.
+These are development evidence; exact delivered-source qualification belongs to
+the final repository CI campaign. The flagship starts with 3,072 resource units
+in its seed plus three nutrient cells containing 64 units each.
 
 | Experiment | Observed result | Resource accounting |
 | --- | --- | --- |
-| artificial-organism | 1 root, 15 tissue cells, 2 tips, 17 growth events; maximum generation 10 | 576 initial = 372 remaining + 204 spent |
+| artificial-organism | 1 root, 80 tissue cells, 13 tips, 93 growth events; maximum generation 20 | 3,264 initial = 2,148 remaining + 1,116 spent |
 | resource-filament | 1 root, 9 tissue cells, 1 tip, 9 growth events | 384 initial = 276 remaining + 108 spent |
 | living-wire-repair | 1 repaired cell, 30 tissue cells total, output signal 224 | 464 initial = 456 remaining + 8 spent |
 | morphogenesis-inhibition | Inhibited tip unchanged; control creates 4 tissue cells | 240 initial = 192 remaining + 48 spent |
@@ -166,7 +168,7 @@ delivered-source qualification belongs to the final repository CI campaign.
 The corresponding development-run checkpoint hashes were:
 
 ```text
-artificial-organism       fe2368c1795664a1
+artificial-organism       db892fa33c494b01
 resource-filament         d889364b173e1f33
 living-wire-repair        59aec83ccf644ee9
 morphogenesis-inhibition  dd592e098b2ebfed
@@ -187,18 +189,21 @@ The last completed local command was:
 node --test tests/active.test.js
 ```
 
-It passed all 22 tests. Coverage includes nutrient contention; finite inventory;
+It passed all 25 tests. Coverage includes nutrient contention; finite inventory;
 symmetric transport at Uint16 extremes; one-stage growth; two-child cost
 accounting; authored EMPTY-site resource and overflow; local cue steering;
 generation limits; starvation; real circuit damage and repair; wider-gap and
 orientation failure controls; inhibition; competing growth; unknown morphology;
-a one-cell world; all five scenes; and 1,000 ticks of sleeping-enabled versus
-full-reference hash equivalence with matching damage and resource edits.
+a one-cell world; all five scenes; independent resource-versus-new-cell accounting
+for the exact flagship endowment; actual damage, inhibition and resupply scene
+actions; and 1,000 ticks of sleeping-enabled versus full-reference hash
+equivalence with matching damage and resource edits.
 
 The execution host subsequently became unavailable. The three active-lane source
 files were reconstructed from the completed tool patches into GitHub blobs.
 After the host returned, git hash-object verified that all three recovered blobs
-were byte-identical to the original local files. The principal's final
+were byte-identical to the original local files. The enlarged scene and
+interactive controls were subsequently tested locally. The principal's final
 exact-source CI results still supersede this local development chronology.
 
 ## Performance and remaining limits

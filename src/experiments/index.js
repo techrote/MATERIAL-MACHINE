@@ -2,8 +2,9 @@ import { createWorld } from '../engine.js';
 import { FOUNDATION_EXPERIMENTS } from './foundations.js';
 import { CIRCUIT_EXPERIMENTS } from './circuits.js';
 import { organismExperiments } from './organisms.js';
+import { MECHANICAL_EXPERIMENTS } from './mechanical.js';
 
-export const EXPERIMENTS = Object.freeze([...CIRCUIT_EXPERIMENTS, ...organismExperiments, ...FOUNDATION_EXPERIMENTS]);
+export const EXPERIMENTS = Object.freeze([...CIRCUIT_EXPERIMENTS, ...MECHANICAL_EXPERIMENTS, ...organismExperiments, ...FOUNDATION_EXPERIMENTS]);
 export function getExperiment(id) {
   const experiment = EXPERIMENTS.find(e => e.id === id);
   if (!experiment) throw new Error(`Unknown experiment: ${id}`);

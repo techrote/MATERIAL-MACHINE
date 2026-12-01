@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="A deterministic laboratory for computation, growth and machines made of matter.">
+  <title>MATERIAL-MACHINE · Computational matter laboratory</title>
+  <link rel="stylesheet" href="/web/style.css">
+</head>
+<body>
+  <header class="masthead">
+    <a class="wordmark" href="#" aria-label="Material Machine home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>MATERIAL<span class="muted">/</span>MACHINE<small>PROGRAMMABLE MATTER LABORATORY</small></span></a>
+    <div class="header-meta"><span class="status-dot"></span> GENESIS 001 <span class="tag">EXPERIMENTAL</span><button id="help-button" class="quiet">Field guide <span>?</span></button></div>
+  </header>
+  <main class="laboratory">
+    <aside class="left-rail">
+      <section class="panel scene-panel">
+        <div class="section-label"><span>01 / EXPERIMENT</span><span class="micro-label">LOCAL RULES</span></div>
+        <label class="sr-only" for="scene">Choose experiment</label><select id="scene"></select>
+        <p id="scene-description" class="scene-description">Loading the material engine…</p>
+        <div id="scene-actions" class="scene-actions"></div>
+        <div class="two-fields"><label>Seed<input id="seed" type="number" min="0" max="4294967295" step="1" value="1"></label><button id="reseed" class="quiet">Apply & reset</button></div>
+      </section>
+      <section class="panel palette-panel">
+        <div class="section-label"><span>02 / MATTER</span><span id="material-count"></span></div>
+        <label class="sr-only" for="material-search">Filter materials</label><input id="material-search" type="search" placeholder="Find a material…" autocomplete="off">
+        <div id="material-palette" class="palette"></div>
+      </section>
+      <section class="panel brush-panel">
+        <div class="selected-material"><span id="selected-swatch"></span><strong id="selected-name">Signal channel</strong><span id="selected-id"></span></div>
+        <p id="selected-description"></p>
+        <div class="two-fields"><label>Facing<select id="orientation"><option value="0">↑ North</option><option value="1" selected>→ East</option><option value="2">↓ South</option><option value="3">← West</option></select></label><label>Brush <span id="brush-value">1</span><input id="brush-size" type="range" min="1" max="9" step="2" value="1"></label></div>
+        <div class="two-fields"><label>State / setting<input id="brush-state" type="number" min="0" max="65535" step="1" value="0"></label><label>Resource<input id="brush-resource" type="number" min="0" max="65535" step="1" value="0"></label></div>
+        <div class="two-fields"><label>Temperature<input id="brush-temperature" type="number" min="-32768" max="32767" step="1" value="20"></label><label>Programme / mode<input id="brush-program" type="number" min="0" max="255" step="1" value="0"></label></div>
+        <button id="program-editor-button" class="quiet wide">Edit programme bank <span>↗</span></button>
+      </section>
+    </aside>
+    <section class="workbench">
+      <div class="workbench-heading"><div><div class="eyebrow">MATERIAL FOUNDRY</div><h1>The machine is the matter.</h1></div><div id="scene-category" class="category-pill">COMPUTATION</div></div>
+      <div class="transport-bar">
+        <button id="toggle-run" class="primary"><span id="play-icon">▶</span> <span id="play-label">Run</span></button>
+        <button id="step" title="Single tick (.)">Step</button><button id="step-many" title="Advance 32 ticks">+32</button><button id="reset" class="quiet">Reset</button>
+        <div class="bar-divider"></div><label class="inline-label">Rate <select id="speed"><option value="1">1 tick/s</option><option value="10">10 ticks/s</option><option value="30" selected>30 ticks/s</option><option value="60">60 ticks/s</option><option value="240">240 ticks/s</option></select></label>
+        <span id="running-status" class="paused-label">PAUSED</span>
+      </div>
+      <div class="world-shell">
+        <div class="viewport-header"><span><span class="status-dot"></span> <b id="world-size">—</b> CELL WORLD</span><span id="cursor-position">MOVE TO INSPECT</span></div>
+        <div id="world-stage" class="world-stage"><canvas id="world" tabindex="0" aria-label="Material world. Left drag paints; right drag erases; Shift click inspects."></canvas><div id="loading" class="loading">INITIALISING LOCAL MATTER</div></div>
+        <div class="viewport-footer"><span>DRAG TO BUILD <i>·</i> RIGHT DRAG TO CUT <i>·</i> SHIFT TO INSPECT</span><span id="render-time">—</span></div>
+      </div>
+      <div class="view-bar"><label class="inline-label">View<select id="overlay"><option value="material">Material + signals</option><option value="signal">Information</option><option value="temperature">Temperature</option><option value="resource">Resource</option><option value="activity">Chunk activity</option><option value="program">Programme / state</option></select></label><label class="check-label"><input id="show-grid" type="checkbox"> Cells</label><label class="check-label"><input id="show-chunks" type="checkbox"> Chunks</label><label class="check-label"><input id="show-labels" type="checkbox" checked> Labels</label><button id="checkpoint" class="quiet">Checkpoint</button><button id="rewind" class="quiet" disabled>Restore</button></div>
+      <div class="measurement-strip"><div><span>TICK</span><strong id="tick">0</strong></div><div><span>KERNEL + RULES</span><strong id="tick-time">0.00 <small>ms</small></strong></div><div><span>OCCUPIED CELLS</span><strong id="occupied">—</strong></div><div><span>AWAKE CHUNKS</span><strong id="awake">—</strong></div><div><span>ACTUATOR MOVES</span><strong id="actuator-moves">0</strong></div></div>
+      <section class="observations panel"><div class="section-label"><span>OBSERVATIONS</span><span id="experiment-status" class="micro-label">READY</span></div><div id="measurements" class="measurements"></div><div class="hash-line"><span>STATE HASH</span><code id="state-hash">—</code><button id="hash-button" class="quiet small">Measure</button><span id="balance-status">Accounting ready</span></div></section>
+    </section>
+    <aside class="right-rail">
+      <section class="panel inspector-panel"><div class="section-label"><span>03 / CELL INSPECTOR</span><span id="inspect-position">—</span></div><div id="inspector-empty">Hover over the world to inspect a cell.<br><br>Shift click pins the probe. Inspecting never changes simulation state.</div><div id="inspector" hidden></div></section>
+      <section class="panel"><div class="section-label"><span>LOCAL PORTS</span><span>↑ → ↓ ←</span></div><p class="small-copy">Arrows show output direction. Wires accept incoming signals from the other three sides. Gates read <b>back + left</b>. Latches use <b>back = set, left = reset</b>. Sensors read behind. Pumps take control from either side.</p><p class="small-copy">A signal moves at most one channel cell per tick. Cut the channel to interrupt the machine.</p></section>
+      <section class="panel"><div class="section-label"><span>EXPERIMENT FILES</span><span>JSON</span></div><button id="save-snapshot" class="wide">Save runtime state</button><button id="save-blueprint" class="wide quiet">Export blueprint</button><button id="save-replay" class="wide quiet">Export input replay</button><button id="load-file" class="wide quiet">Load state / blueprint / replay</button><input id="file-input" type="file" accept=".json,application/json" hidden><p class="small-copy file-note">Runtime state includes memory and tick. Blueprints reset computational state. Files stay on your machine.</p></section>
+      <section class="panel log-panel"><div class="section-label"><span>LAB NOTEBOOK</span><button id="clear-log" class="quiet small">Clear</button></div><ol id="event-log"></ol></section>
+      <div class="footer-note">INTEGER REFERENCE ENGINE<br><span id="engine-version">GENESIS / 0.1</span><br>No network services. No hidden machine controllers.</div>
+    </aside>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="program-dialog"><form method="dialog" class="dialog-heading"><div><div class="eyebrow">BOUNDED LOCAL RULES</div><h2>Material programme bank</h2></div><button class="quiet" aria-label="Close programme editor">✕</button></form><p>Each programme contains at most 16 instructions, two integer registers and local sensing. No loops or executable source. The brush’s programme index selects an entry for programmable cells.</p><textarea id="program-json" spellcheck="false" aria-label="Programme bank JSON"></textarea><div class="dialog-footer"><span id="program-error" role="alert"></span><button id="apply-programs" class="primary">Validate & apply</button></div></dialog>
+  <dialog id="help-dialog"><form method="dialog" class="dialog-heading"><div><div class="eyebrow">FIELD GUIDE</div><h2>Build mechanisms from local matter.</h2></div><button class="quiet" aria-label="Close field guide">✕</button></form><div class="help-columns"><section><h3>Start an experiment</h3><p>Choose the material computer, autonomous pump, thermostat or artificial organism. Press Run. Pause to follow causality one tick at a time.</p><h3>Build and damage</h3><p>Select a material and facing, then drag to paint. Right drag cuts matter. Select signal view to see information pathways. Shift click pins a probe. R rotates the brush. Space toggles run; period steps once.</p><h3>Preserve evidence</h3><p>Save a runtime snapshot to continue the same state. Export a blueprint to reset signals and memory. Input replay records editing actions against an initial state. A checkpoint is an in-memory snapshot; Restore returns to it.</p></section><section><h3>What the model means</h3><p>Moving cells exchange places through staged claims. Heat is an integer field with equal site capacity. Signals are ideal directed channels with attenuation. Actuators use ideal external power; electrical energy and momentum are not modelled.</p><h3>Living matter</h3><p>Roots acquire finite nutrient resources. Tips spend resource to grow and differentiate. Aligned living channels can repair a single missing cell at a resource cost. This is a bounded local organisation model, not a claim of life or intelligence.</p><h3>Read the results</h3><p>Observation metrics are specific to each experiment. A success label reports its defined predicate at the current state. Accounting checks explicit cell, resource and thermal changes. Owner evaluation on your browser remains separate from automated cloud tests.</p></section></div></dialog>
+  <noscript>This laboratory requires JavaScript in a modern desktop browser.</noscript>
+  <script type="module" src="/web/app.js"></script>
+</body>
+</html>

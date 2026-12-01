@@ -222,3 +222,34 @@ slower. The typed AoS uses 28 universal bytes per cell against the selected SoA'
 was retained for footprint, field-selective solvers and straightforward portable
 serialization. Do not convert that rationale into an unsupported blanket speed
 claim. Final timings must be rerun from the delivered commit.
+
+## Full-engine workload benchmark
+
+`node tools/bench.mjs --output /tmp/material-machine-benchmark.json` measures the
+same assembled engine as the browser, with rendering excluded. It reconstructs
+each seeded population for repeated samples, alternates workload order, and
+requires complete final hashes to match across samples. The seven workloads are
+mostly empty, dense granular, fluid, reactive, circuitry, growth and mixed matter.
+Chemistry and growth have finite inventories; before/after species counts expose
+the workload's evolution instead of silently replenishing it.
+
+`--smoke` shortens the campaign for CI. Optional `--width`, `--height`, `--ticks`,
+`--samples` and `--seed` configure a bounded reproducible run. Default full mode
+uses 192×128, seed 1296127060, 60 measured ticks and four samples per workload;
+warmup is eight ticks except the reactive and mixed transients, which use two.
+The report records its actual parameters, so command overrides remain explicit.
+
+Measurements include mean/p95 tick times, stage timings, movement/contention,
+thermal pairs/reactions, rule invocations, VM instruction counts, active chunks,
+growth/resource deltas and population inventories. Nominal cell-ticks are grid
+capacity multiplied by ticks; they are not actual rule executions. Physics
+workset visits and eligible computation/active cells are reported separately.
+The signal system still scans full arrays even when its eligible population is
+zero; the mostly-empty workload makes this residual whole-engine cost visible.
+
+Core state, core scratch and material-system scratch use separate byte counts.
+RSS, heap and external-array figures describe the whole Node process, including
+earlier samples until collection. They must not be presented as exact per-world
+allocation. The report records CPU, OS, Node/V8, source commit, dirty status and
+whether explicit GC was available. Rendering and owner-machine measurements are
+separate qualifications.

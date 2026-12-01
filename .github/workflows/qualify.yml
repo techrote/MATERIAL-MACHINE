@@ -1,7 +1,7 @@
 name: Genesis qualification
 on:
   push:
-    branches: [main, genesis/genesis-001]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -21,6 +21,8 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Scientific and adversarial tests
         run: node --test
+      - name: Syntax and formatting checks
+        run: node tools/check.mjs
       - name: Reproducible material experiments
         run: node tools/run.mjs --all --output experiment-results.json
       - uses: actions/upload-artifact@v4
@@ -28,3 +30,29 @@ jobs:
         with:
           name: experiments-${{ matrix.os }}-node${{ matrix.node }}
           path: experiment-results.json
+  package-and-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build standalone application
+        run: node tools/build.mjs
+      - name: Install test-only browser driver
+        run: npm install --no-save --package-lock=false playwright@1.62.1
+      - name: Install headless Chromium for qualification
+        run: npx playwright install chromium --with-deps --only-shell
+      - name: Offline package and browser qualification
+        run: node tools/browser-smoke.mjs
+      - name: Representative benchmark smoke
+        run: node tools/bench.mjs --smoke --output benchmark-smoke.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: material-machine-evaluation-${{ github.sha }}
+          include-hidden-files: true
+          path: |
+            dist/
+            .browser-results/
+            benchmark-smoke.json
