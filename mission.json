@@ -1,0 +1,60 @@
+{
+  "schema": "material-machine/mission",
+  "version": 1,
+  "mission": "GENESIS-001",
+  "status": "experimental-draft",
+  "repository": "https://github.com/techrote/MATERIAL-MACHINE",
+  "branch": "genesis/genesis-001",
+  "pullRequest": 1,
+  "engineVersion": "0.1.0-genesis",
+  "semanticsVersion": 1,
+  "runtimeDependencies": [],
+  "reference": {
+    "language": "JavaScript ES modules",
+    "minimumNodeMajor": 22,
+    "arithmetic": "bounded integer state and staged integer transitions",
+    "dimensions": 2,
+    "maximumCells": 1048576,
+    "universalBytesPerCell": 10,
+    "storage": "dense structure of arrays with chunk work sets",
+    "execution": "single-threaded reference"
+  },
+  "entrypoints": {
+    "laboratory": "npm start",
+    "offlinePackage": "npm run build",
+    "headless": "node tools/run.mjs --all",
+    "qualification": "node tools/qualify.mjs",
+    "browserQualification": "node tools/browser-smoke.mjs"
+  },
+  "flagships": ["material-computer", "artificial-organism"],
+  "otherMachines": [
+    "autonomous-pump", "thermostatic-regulator", "granular-pulse-clock",
+    "living-wire-repair", "logic-foundry", "signal-channel"
+  ],
+  "localPrograms": {
+    "maximumBankEntries": 256,
+    "maximumInstructionsPerCellPerTick": 16,
+    "jumps": false,
+    "arbitraryCodeExecution": false
+  },
+  "repairScope": "One empty cell bracketed by aligned matching tissue, costing eight local resource units",
+  "explicitlyAbsent": [
+    "conserved actuator power", "solved pressure or momentum", "latent heat",
+    "elastic bonded bodies", "arbitrary anatomical repair", "crawler",
+    "reproduction", "evolutionary search", "multicore or GPU backend"
+  ],
+  "evidence": {
+    "package": "dist/manifest.json",
+    "headlessCampaign": ".qualification/qualification.json",
+    "browserCampaign": ".browser-results/browser-report.json",
+    "policy": "Only clean reports for the delivered commit qualify that source; generated reports carry exact source and environment"
+  },
+  "ownerAcceptance": "pending",
+  "documentation": [
+    "docs/architecture.md", "docs/kernel.md", "docs/computational-matter.md",
+    "docs/active-matter.md", "docs/mechanical-computation.md",
+    "docs/experiment-format.md", "docs/qualification.md",
+    "docs/known-limitations.md", "docs/owner-evaluation.md",
+    "docs/experimental-findings.md"
+  ]
+}
