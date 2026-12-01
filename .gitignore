@@ -1,0 +1,8 @@
+dist/
+node_modules/
+.qualification/
+.browser-results/
+*.log
+*.tmp
+*.zip
+.DS_Store
