@@ -1,39 +1,40 @@
 # GENESIS-001 baseline and decisions
 
-Inspected 2026-12-01: techrote/MATERIAL-MACHINE was an empty public repository.
-Git clone reported no commits; GitHub contents reported an empty repository;
-repository metadata reported size zero. No source, dependencies, tests, CI,
-renderer or architecture existed. The main baseline contains only a README.
-Implementation is on genesis/genesis-001.
+Inspected 2026-12-01: `techrote/MATERIAL-MACHINE` was an empty public repository.
+Git clone reported no commits; the GitHub contents API reported an empty
+repository; repository metadata reported size zero. There was no hidden source,
+dependency manifest, CI, renderer, test suite or architecture to preserve.
 
-## Stack
+The baseline commit contains only the original README. All implementation lives
+on `genesis/genesis-001`.
 
-Standard JavaScript ES modules with integer typed arrays; a Node headless runner
-and Canvas browser laboratory share the same engine. No runtime dependencies.
-This prioritises immediate experimentation, inspection and cross-runtime parity;
-it does not claim JavaScript is the fastest possible cellular backend.
+## Stack decision
 
-Fixed-width integer fields, bounded rules and staged transitions allow a later
-WebAssembly/SIMD/GPU backend to compare against this understandable reference.
+Use standard JavaScript ES modules with integer typed arrays, a Node headless
+runner and a browser Canvas laboratory. The executable and experiment runner use
+the same modules. There are no runtime packages, network services or build-time
+package downloads. This is a reference engine, not a claim that JavaScript is the
+fastest possible cellular backend.
 
-References: [ECMAScript 2026](https://tc39.es/ecma262/2026/) and
-[Node test runner](https://nodejs.org/docs/latest-v24.x/api/test.html).
+The decision prioritises immediate experimental use, inspectability and identical
+headless/interactive semantics. Fixed-width integer fields, explicit bounded
+rules and staged state transitions preserve a credible later path to WebAssembly,
+SIMD or GPU kernels. Those backends must compare against this reference.
 
-## Opening environment
+Node's built-in test runner avoids a test framework dependency:
+<https://nodejs.org/docs/latest-v24.x/api/test.html>.
+Integer storage and operations follow ECMAScript typed-array and integer
+semantics: <https://tc39.es/ecma262/2026/>.
 
-Cloud Linux x86-64; Node 24.22.3; npm 11.19.1; Chromium available.
-No owner Windows machine or physical device was available.
+## Initial platform
 
-## Execution interruption
+Cloud Linux x86-64; Node 24.22.3; npm 11.19.1; Python 3.12.14; Chromium available.
+No owner Windows machine or physical device is available. Exact qualification
+records supersede this opening environment inventory.
 
-The local environment became unavailable during integration. The completed
-kernel, computational and active lane sources were recovered through GitHub
-blobs. Local results preceding recovery are development evidence only.
-Qualification after recovery must identify the recovered source commit exactly.
-No interrupted command or reconstructed file inherits a previous pass.
+## Lane ownership
 
-## Ownership
-
-Principal: registry, integration, formats, UI, CLI, packaging and qualification.
-Exactly three specialists: matter kernel, computational matter, active matter.
-Scene setup constructs matter; it cannot supply a hidden runtime controller.
+The principal integrates registry, serialization, headless experiment runner,
+browser interface, packaging, benchmarks, documentation and qualification.
+Three specialists own kernel/physics, computational matter and active matter.
+There are no scene-specific runtime controllers outside the material rules.

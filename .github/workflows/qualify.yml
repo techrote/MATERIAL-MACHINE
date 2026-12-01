@@ -1,0 +1,30 @@
+name: Genesis qualification
+on:
+  push:
+    branches: [main, genesis/genesis-001]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ['22', '24']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Scientific and adversarial tests
+        run: node --test
+      - name: Reproducible material experiments
+        run: node tools/run.mjs --all --output experiment-results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: experiments-${{ matrix.os }}-node${{ matrix.node }}
+          path: experiment-results.json

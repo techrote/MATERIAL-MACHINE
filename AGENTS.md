@@ -13,8 +13,8 @@ weaken a gate to conceal a failed model. Update the state-format version and
 determinism documentation if authoritative semantics change.
 
 Use only purposeful dependencies. Current runtime and headless tests have none.
-Node 22 or newer is supported. Chromium automation is a qualification tool;
-owner browser and subjective evaluation remain separate.
+Node 22 or newer is supported. Chromium automation is an optional qualification
+tool; browser ownership and subjective evaluation remain separate.
 
 When writing a response with six or more numbered headings, include a contents
 list with one line summarising each heading.
