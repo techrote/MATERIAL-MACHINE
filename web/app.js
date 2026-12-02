@@ -38,6 +38,7 @@ function chooseMaterial(id) {
   $('brush-state').value = m.defaults.state ?? 0; $('brush-resource').value = m.defaults.resource ?? 0;
   $('brush-temperature').value = m.defaults.temperature ?? 20; $('brush-program').value = m.defaults.program ?? 0;
   document.querySelectorAll('.material-button').forEach(b => b.classList.toggle('selected', Number(b.dataset.material) === id));
+  workshop?.materialChanged(id);
 }
 function palette(filter = '') {
   $('material-palette').replaceChildren();
@@ -62,12 +63,16 @@ function setupActions() {
   for (const action of experiment.actions ?? []) {
     const b = document.createElement('button'); b.textContent = action.label; b.dataset.action = action.id;
     b.onclick = () => guarded(() => {
-      for (let dy = 0; dy < (action.height ?? 1); dy++) for (let dx = 0; dx < (action.width ?? 1); dx++) {
-        const event = { op: action.kind, x: action.x + dx, y: action.y + dy };
+      const cells = action.cells ?? Array.from({length: (action.height ?? 1) * (action.width ?? 1)}, (_, i) =>
+        ({x: action.x + i % (action.width ?? 1), y: action.y + Math.floor(i / (action.width ?? 1))}));
+      if (!cells.length || cells.length > 4096 || cells.some(cell => !Number.isInteger(cell.x) || !Number.isInteger(cell.y) || world.index(cell.x, cell.y) < 0)) throw new Error('The authored action does not fit this world.');
+      for (const cell of cells) {
+        const event = { op: action.kind, x: cell.x, y: cell.y };
         if (action.kind === 'paint') { event.material = action.material; event.props = action.props ?? {}; }
+        if (action.kind === 'charge') event.energy = action.energy;
         recorder.apply(world, event);
       }
-      log(action.label); dirty = true; updateMetrics(true);
+      log(action.label); measuredHash = null; dirty = true; updateMetrics(true);
     });
     $('scene-actions').append(b);
   }
@@ -188,20 +193,20 @@ $('toggle-run').onclick = () => setRunning(!running);
 $('step').onclick = () => guarded(() => { setRunning(false); advance(1); });
 $('step-many').onclick = () => guarded(() => { setRunning(false); advance(32); });
 $('reset').onclick = () => guarded(() => {
-  if (experiment.id === 'imported') installImported(decodeWorld(recorder.initial).world, experiment.name);
+  if (experiment.id === 'imported') installImported(decodeWorld(recorder.initial).world, experiment.name, experiment);
   else loadScene(experiment.id, Number($('seed').value));
 });
 for (const id of ['overlay', 'show-grid', 'show-chunks', 'show-labels']) $(id).onchange = () => { dirty = true; };
 $('hash-button').onclick = () => { updateMetrics(true); log(`State ${world.hash()}`); };
 $('checkpoint').onclick = () => guarded(() => {
-  checkpoint = { data: encodeWorld(world, { name: experiment.name }), experiment, activeStats: { ...world.activeStats } };
+  checkpoint = { data: encodeWorld(world, { name: experiment.name }), experiment, activeStats: { ...world.activeStats }, repairNext: workshop?.state.repair?.next??0 };
   $('rewind').disabled = false; toast(`Checkpoint at tick ${world.tickCount}.`); log('Created in-memory checkpoint');
 });
 $('rewind').onclick = () => guarded(() => {
   if (!checkpoint) return;
   setRunning(false); world = decodeWorld(checkpoint.data).world; experiment = checkpoint.experiment;
   Object.assign(world.activeStats, checkpoint.activeStats); recorder = new InputRecorder(world, experiment.name);
-  renderer.resize(world); updateMetrics(true); dirty = true; log('Restored checkpoint; started a new input recording');
+  renderer.resize(world); workshop?.worldChanged({repairNext:checkpoint.repairNext}); updateMetrics(true); dirty = true; log('Restored checkpoint; started a new input recording');
 });
 $('save-snapshot').onclick = () => guarded(() => download('material-machine-state.json', encodeWorld(world, { name: experiment.name })));
 $('save-blueprint').onclick = () => guarded(() => download('material-machine-blueprint.json', encodeWorld(world, { name: experiment.name, kind: 'blueprint' })));
@@ -282,7 +287,7 @@ function frame(now) {
 workshop = createWorkshop({
   world: () => world, experiment: () => experiment,
   record: event => { measuredHash = null; recorder.apply(world, event); },
-  install: installImported, setRunning, toast, download,
+  install: installImported, setRunning, toast, download, advance,
   changed: () => { dirty = true; },
 });
 const requestedScene = new URLSearchParams(location.search).get('scene');

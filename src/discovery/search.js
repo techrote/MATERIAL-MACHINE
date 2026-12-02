@@ -7,8 +7,12 @@ import { createGenome, validateGenome, mutateGenome, instantiateGenome, measureG
 export const DISCOVERY_SCHEMA = 'material-machine/quality-diversity';
 export const DISCOVERY_ALGORITHM = 'bounded-material-map-elites-1';
 const clone = value => JSON.parse(JSON.stringify(value));
+const canonical = value => Array.isArray(value) ? `[${value.map(canonical).join(',')}]`
+  : value && typeof value === 'object' ? `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}` : JSON.stringify(value);
 const pause = () => new Promise(resolve => setTimeout(resolve, 0));
 const clamp01 = value => Math.max(0, Math.min(1, value));
+const descriptorAxes = domain => domain === 'lift' ? ['utilization', 'controllerDuty']
+  : domain === 'repair' ? ['coverage', 'templateSpan'] : ['reach', 'branching'];
 const integer = (value, fallback, low, high, label) => {
   value ??= fallback;
   if (!Number.isInteger(value) || value < low || value > high) throw new RangeError(`${label} must be an integer in ${low}..${high}`);
@@ -172,7 +176,7 @@ function saveEvaluation(worlds, state) {
 }
 
 export async function evaluateGenome(input, options = {}, hooks = {}) {
-  const genome = validateGenome(input), config = validateDiscoveryConfig({ ...options, domains: [genome.domain], candidates: 1 });
+  const genome = validateGenome(input), config = validateDiscoveryConfig({ ...options, domains: [genome.domain], candidates: 1, bases: [], baseLineage: undefined });
   const { worlds, state } = prepareEvaluation(genome, config);
   while (state.tick < config.ticks) {
     if (hooks.shouldStop?.()) { saveEvaluation(worlds, state); return { status: 'paused', genome, config, evaluation: state }; }
@@ -258,28 +262,61 @@ export function validateDiscoveryCheckpoint(input) {
   if (input.configIdentity !== discoveryHash(config)) throw new RangeError('Configuration identity differs; start a new campaign for edited conditions');
   integer(input.rngState, undefined, 0, 0xffffffff, 'rngState'); integer(input.nextIndex, undefined, 0, config.candidates, 'nextIndex');
   if (!Array.isArray(input.results) || input.results.length !== input.nextIndex || !Array.isArray(input.archiveHistory)) throw new RangeError('Incomplete discovery history');
+  const reconstructedArchive = {}, reconstructedHistory = [], identifiers = new Set();
   for (let index = 0; index < input.results.length; index++) {
     const result = input.results[index], genome = validateGenome(result.genome);
     if (result.index !== index || genome.domain !== config.domains[index % config.domains.length] || result.identity !== discoveryHash(genome)) throw new RangeError('Candidate identity or domain order differs');
     if (!['ok', 'failed'].includes(result.status) || result.status === 'ok' && (!Number.isFinite(result.quality) || result.quality < 0)) throw new RangeError('Invalid candidate outcome');
+    if (typeof result.id !== 'string' || !/^[a-zA-Z0-9_-]{1,160}$/.test(result.id) || identifiers.has(result.id)) throw new RangeError('Candidate identifiers must be unique portable identifiers');
+    identifiers.add(result.id);
+    if (result.status === 'failed') {
+      if (result.archiveAccepted !== false) throw new RangeError('Failed candidates cannot enter the archive');
+      continue;
+    }
+    if (!result.descriptors || Object.values(result.descriptors).length !== 2 || Object.values(result.descriptors).some(value => !Number.isFinite(value) || value < 0 || value > 1)) throw new RangeError('Invalid candidate descriptors');
+    const bin = value => Math.min(config.bins - 1, Math.floor(value * config.bins));
+    const axes = descriptorAxes(genome.domain);
+    if (axes.some(axis => !Object.hasOwn(result.descriptors, axis))) throw new RangeError('Descriptor axes differ from the domain');
+    const cell = `${genome.domain}:${axes.map(axis => bin(result.descriptors[axis])).join(':')}`;
+    if (result.cell !== cell) throw new RangeError('Descriptor values disagree with the archive cell');
+    const incumbent = reconstructedArchive[cell] === undefined ? null : input.results[reconstructedArchive[cell]];
+    const accepted = result.quality > 0 && (!incumbent || result.quality > incumbent.quality);
+    if (result.archiveAccepted !== accepted) throw new RangeError('Candidate acceptance disagrees with its recorded comparison');
+    if (accepted) {
+      reconstructedArchive[cell] = index;
+      reconstructedHistory.push({ evaluation: index + 1, cell, candidate: result.id, previous: incumbent?.id ?? null,
+        quality: result.quality, occupied: Object.keys(reconstructedArchive).length });
+    }
+    const scenarios = scenariosFor(genome, config);
+    if (!result.controls || JSON.stringify(Object.keys(result.controls).sort()) !== JSON.stringify([...scenarios].sort()) || typeof result.functional !== 'boolean') throw new RangeError('Candidate controls or function record differ');
+    if (!Array.isArray(result.samples) || !result.samples.length || result.samples[0].tick !== 0 || result.samples.at(-1).tick !== config.ticks) throw new RangeError('Candidate observations are incomplete');
   }
   object(input.archive, 'archive');
   for (const [cell, index] of Object.entries(input.archive)) {
     integer(index, undefined, 0, input.results.length - 1, 'archive index');
     if (input.results[index].cell !== cell || input.results[index].status !== 'ok') throw new RangeError('Mismatched archive cell');
   }
+  if (canonical(input.archive) !== canonical(reconstructedArchive) || canonical(input.archiveHistory) !== canonical(reconstructedHistory)) throw new RangeError('Archive or archive evolution differs from the complete result history');
+  if (!['ready', 'running', 'paused', 'complete'].includes(input.status) || input.status === 'complete' && (input.nextIndex !== config.candidates || input.pending)) throw new RangeError('Inconsistent campaign completion status');
   if (input.pending) {
     const pending = input.pending, genome = validateGenome(pending.genome), evaluation = pending.evaluation;
     if (pending.index !== input.nextIndex || pending.identity !== discoveryHash(genome) || genome.domain !== config.domains[input.nextIndex % config.domains.length]) throw new RangeError('Invalid pending candidate');
+    if (typeof pending.id !== 'string' || !/^[a-zA-Z0-9_-]{1,160}$/.test(pending.id) || identifiers.has(pending.id)) throw new RangeError('Invalid pending candidate identifier');
     integer(evaluation.tick, undefined, 0, config.ticks, 'pending tick');
     if (JSON.stringify(evaluation.scenarios) !== JSON.stringify(scenariosFor(genome, config))) throw new RangeError('Pending controls differ');
     for (const scenario of evaluation.scenarios) {
       const doc = validateWorldDocument(evaluation.snapshots[scenario]);
+      const initial = instantiateGenome(genome, { energyMode: config.energyMode, control: scenario });
       const width = genome.domain === 'lift' || genome.domain === 'repair' ? 40 : 36;
       const height = genome.domain === 'repair' ? 28 : width;
       if (doc.tick !== evaluation.tick || doc.seed !== genome.seed || doc.width !== width || doc.height !== height) throw new RangeError('Invalid pending world');
+      if (doc.kind !== 'snapshot' || doc.energyMode !== initial.energyMode || canonical(doc.programs) !== canonical(initial.programs)) throw new RangeError('Pending world physics or programs differ from the candidate');
       const tracker = evaluation.trackers[scenario];
       if (!tracker || tracker.tickSamples !== evaluation.tick || !Number.isFinite(tracker.actuatorMoves) || tracker.actuatorMoves < 0) throw new RangeError('Invalid pending observation counters');
+      const initialEnergy = initial.energy ? Array.from(initial.energy).reduce((a, b) => a + b, 0) : undefined;
+      const initialResource = Array.from(initial.resource).reduce((a, b) => a + b, 0);
+      if (tracker.initialEnergy !== initialEnergy || tracker.initialResource !== initialResource || tracker.initialWater !== initial.count(3)) throw new RangeError('Pending initial inventory counters differ from their construction');
+      if (![tracker.actuatorMoves, tracker.instructions, tracker.highControllerSamples].every(value => Number.isSafeInteger(value) && value >= 0) || tracker.highControllerSamples > evaluation.tick * LIFT_SLOTS.length) throw new RangeError('Invalid pending computation counters');
     }
   }
   return clone({ ...input, config });

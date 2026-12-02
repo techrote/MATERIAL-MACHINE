@@ -1,8 +1,8 @@
-import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runDiscovery, discoveryElites, candidateBlueprint } from '../src/discovery/index.js';
+import { readCampaignText, writeCampaignAtomic as atomicJSON } from '../campaigns/renaissance-archive-io.mjs';
 
 const usage = `MATERIAL-MACHINE bounded functional discovery
   node tools/discover.mjs CONFIG.json OUTPUT.json [--max-evaluations N] [--stop-file PATH]
@@ -13,18 +13,14 @@ SIGINT/SIGTERM save exact search RNG and all in-progress control worlds.
 Creating the optional stop file requests the same bounded stop on any platform.
 Durable archive checkpoints are published every sixteen completed candidates.
 Mutation preserves finite energy/resource budgets and bounded local programs.
+Input and output may use .json.gz; decompressed headless archives are limited to 128 MiB.
 `;
-async function atomicJSON(destination, value) {
-  await fs.mkdir(path.dirname(path.resolve(destination)), { recursive: true });
-  const temporary = `${destination}.pending-${process.pid}`;
-  await fs.writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`); await fs.rename(temporary, destination);
-}
 
 export async function main(args = process.argv.slice(2)) {
   if (!args.length || args.includes('--help')) { process.stdout.write(usage); return; }
   if (args[0] === '--export') {
     if (args.length !== 3) throw new Error('Export needs a checkpoint and directory');
-    const state = JSON.parse(await fs.readFile(args[1], 'utf8'));
+    const state = JSON.parse(await readCampaignText(args[1]));
     for (const result of discoveryElites(state)) await atomicJSON(path.join(args[2], `${result.id}.json`),
       candidateBlueprint(result.genome, { energyMode: state.config.energyMode }));
     return;
@@ -35,7 +31,7 @@ export async function main(args = process.argv.slice(2)) {
   const at = args.indexOf('--max-evaluations'), maxEvaluations = at < 0 ? undefined : Number(args[at + 1]);
   const stopAt = args.indexOf('--stop-file'), stopFile = stopAt < 0 ? null : args[stopAt + 1];
   if (stopAt >= 0 && (!stopFile || stopFile.startsWith('--'))) throw new Error('--stop-file requires a path');
-  const input = JSON.parse(await fs.readFile(source, 'utf8'));
+  const input = JSON.parse(await readCampaignText(source));
   if (resume && input.schema !== 'material-machine/quality-diversity') throw new Error('Resume needs a discovery checkpoint');
   let stop = false;
   const requestStop = () => { stop = true; process.stderr.write('Saving after the current bounded batch…\n'); };

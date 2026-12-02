@@ -84,6 +84,9 @@ export function validateWorldDocument(input) {
   if (input.kind === 'blueprint' && input.tick !== 0) throw new Error('A blueprint must begin at tick zero');
   if (typeof input.name !== 'string' || input.name.length > 160) throw new Error('World name must contain at most 160 characters');
   const programs = validatePrograms(input.programs);
+  if (legacy && programs.some(program => program.code.some(instruction => ['energy', 'add'].includes(instruction.op)))) {
+    throw new Error('Renaissance program operations require world format 2');
+  }
   if (!Array.isArray(input.runs) || input.runs.length > width * height) throw new Error('Invalid cell runs');
   let count = 0;
   for (let r = 0; r < input.runs.length; r++) {

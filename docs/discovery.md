@@ -73,25 +73,48 @@ the six-cell energy bound: `192 / (4 × 8)`. Improvements from an asymmetric fou
 must be described as solving its power-distribution bottleneck, not surpassing
 that bound.
 
+`parentSelection: "tournament"` draws five same-domain archive occupants and
+selects the highest quality of those five. It retains the descriptor archive while
+putting more effort into promising partial constructions. `baseLineage` maps
+explicit founder identities to their earlier campaign and candidate IDs, so a
+refinement population does not obscure its starting ancestry or search cost.
+
 ## Run, interrupt, resume and export
 
 ```sh
 node tools/discover.mjs campaigns/renaissance-functional-qd.json campaigns/results/my-run.json
 node tools/discover.mjs --resume campaigns/results/my-run.json
 node tools/discover.mjs --export campaigns/results/my-run.json exported-blueprints
+node tools/discover.mjs campaigns/renaissance-repair-refinement.json my-run.json.gz --stop-file STOP
 ```
 
-SIGINT or SIGTERM requests a stop between bounded tick batches. Candidate boundaries
-are written atomically throughout a run. A partial checkpoint contains the search
+SIGINT or SIGTERM requests a stop between bounded tick batches. Creating the
+optional stop file requests the same operation on every supported platform.
+The CLI atomically writes every sixteenth completed candidate and the final or
+paused state. An execution host may forcibly terminate a process without running
+its signal handler; the retained interruption receipts identify that boundary-only
+recovery honestly. Real child-process tests separately prove graceful stop-file
+pause and exact continuation. A partial checkpoint contains the search
 RNG, archive, lineage, all control-world snapshots, accumulated observation counters,
 interventions and outage history. Resuming the same checkpoint reproduces the
 uninterrupted report exactly. It does not merely restart a similar candidate.
 
 Configuration, algorithm, engine and semantics identities are checked on import.
-Changing a configuration starts a new campaign. Candidate and archive references
-are validated; unknown local programs and illegal resource budgets are rejected
+Changing a configuration starts a new campaign. Admission reconstructs every
+recorded archive replacement. Missing controls, inconsistent observation
+histories, altered pending energy mode, changed instruction tapes and forged
+initial inventory counters are rejected. Unknown local programs and illegal
+resource budgets are rejected
 before world construction. These identifiers are reproducibility checks, not
 cryptographic authenticity signatures.
+
+Both CLI input and output accept `.json.gz`, with a 128 MiB decompressed headless
+limit. Compression does not change the version-one search JSON. Complete evaluated
+and rejected populations remain in those envelopes, with SHA-256 manifests and
+independent byte-for-byte decompression checks. The original
+`campaigns/renaissance-archive-io.mjs` utility is copied independently into both
+projects; no cross-project runtime is required. Confirmation tools can read either
+the JSON path or its gzip replacement.
 
 Public browser/Node entry points are in `src/discovery/index.js`:
 
@@ -105,6 +128,62 @@ Public browser/Node entry points are in `src/discovery/index.js`:
 world snapshots and search continuations are separate documents.
 
 ## Qualification
+
+The six initial completed material populations contain 4,736 evaluated candidates,
+with no execution or accounting failures. Each evaluation includes its declared
+causal controls; a nonfunctional result is retained, not omitted.
+
+| Campaign | Candidates | Functional | Occupied cells | Interpretation |
+| --- | ---: | ---: | ---: | --- |
+| Initial lift/tissue exploration | 512 | 71 | 46 | Finite transport works; ordinary tissue mostly stalls |
+| Initial six-site repair | 1,024 | 0 | 26 | Best partial reconstructs five of six sites |
+| Asymmetric power, MAP-Elites | 384 | 97 | 24 | Best descendant lifts four water cells |
+| Matched power, random mutation | 384 | 84 | 17 | Best descendant lifts five water cells |
+| Directed vessels versus ordinary tissue | 384 | 97 | 50 | 96 vascular and one ordinary-tissue success |
+| Repair tournament refinement | 2,048 | 292 | 30 | Multiple complete, resource-dependent reconnections |
+
+The power founder lifts three cells. Both methods improve its allocation, but the
+random comparator beats MAP-Elites on best scalar output while MAP-Elites retains
+more descriptor cells. The balanced six-cell founder is an authored upper-bound
+control, not a claimed evolutionary discovery.
+
+The first fully functional repaired descendant is refinement candidate 0073,
+with explicit ancestry through candidate 0020 to the earlier partial archive.
+It loses endpoint output at tick 49, briefly recovers at 53, and begins its final
+continuously recovered interval at 63. Six reconstructed sites consume exactly
+48 of the 96 available resource units. Resource-free and template-free controls
+remain nonfunctional. A shifted six-site lesion defeats this genome: surviving
+templates do not encode those new locations.
+
+Fifteen selected candidates replay their complete control results exactly.
+Seventy-five additional seed evaluations give 65 functional results: all fifteen
+repair runs, all fifteen vascular runs, all thirty power runs, and five of fifteen
+ordinary-tissue runs. The ten failed ordinary-tissue runs are held-out versions
+of two deliberately retained partial elites. All three selected repaired genomes
+fail the shifted-damage holdout. `campaigns/renaissance-confirmation/` contains
+the complete receipts and ordinary executable blueprints.
+
+Two further repair comparators bring the material population to **8,832 candidate
+evaluations**. Both reuse the same six partial founders, seed and 2,048-evaluation
+budget. Single-mutation random search finds two functional arrangements, first
+at evaluation 1,015; a stronger comparator with two structural mutations for
+every offspring also finds two, first at 1,147. Tournament MAP-Elites finds
+292 functional candidates spanning 156 distinct gene arrangements, first at 73.
+All three policies reach maximum observed quality 1.0. Tournament, single-mutation
+random and two-mutation random occupy 30, 23 and 30 cells respectively. More
+random mutation restores archive breadth
+without matching the accumulated functional descendants in this recorded trial.
+
+The operation histograms include a separate seed mutation. The tournament policy
+uses one structural mutation for archive descendants and one or two for fresh
+founder descendants; the two-mutation random comparator therefore has the larger
+structural-operation budget. These comparisons do not isolate parent selection
+alone or establish general evolutionary superiority. They do show that the large
+functional-population difference in this benchmark is not explained simply by
+giving random descendants one extra local mutation. Complete curves, founder
+conditions, arrangement diversity and operation counts are in
+`campaigns/renaissance-comparison/repair-sensitivity.json`, with reproducible PNG
+and SVG figures.
 
 `node --test tests/discovery.test.js` exercises inventory-preserving mutations,
 finite-energy causal transfer, resource-dependent functional reach, legacy versus

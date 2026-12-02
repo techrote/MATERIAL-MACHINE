@@ -5,12 +5,13 @@ export const SIGNAL_HIGH = 128;
 export const SIGNAL_MAX = 255;
 export const MAX_PROGRAMS = 256;
 export const MAX_INSTRUCTIONS = 16;
-export const SENSOR_MODE = Object.freeze({ CONTACT: 0, HOT: 1, WATER: 2, RESOURCE: 3, COLD: 4, ENERGY: 5, FILL: 6 });
+export const SENSOR_MODE = Object.freeze({ CONTACT: 0, HOT: 1, WATER: 2, RESOURCE: 3, COLD: 4 });
+export const PROBE_MODE = Object.freeze({ ENERGY: 0, FILL: 1 });
 
 const EMITTERS = new Set([
   MAT.WIRE, MAT.SOURCE, MAT.SWITCH, MAT.NOT, MAT.AND, MAT.OR, MAT.XOR,
   MAT.LATCH, MAT.CLOCK, MAT.SENSOR, MAT.PROGRAM, MAT.TISSUE, MAT.THRESHOLD, MAT.SPLITTER,
-  MAT.VESSEL,
+  MAT.VESSEL, MAT.PROBE,
 ]);
 const PORTS = Object.freeze({ front: 0, right: 1, back: 2, left: 3 });
 const REGISTERS = new Set(['a', 'b']);
@@ -305,14 +306,26 @@ function sensor(context) {
     case SENSOR_MODE.WATER: return world.material[neighbor] === MAT.WATER ? 255 : 0;
     case SENSOR_MODE.RESOURCE: return world.resource[neighbor] >= (threshold || 1) ? 255 : 0;
     case SENSOR_MODE.COLD: return world.temperature[neighbor] <= (threshold || 40) ? 255 : 0;
-    case SENSOR_MODE.ENERGY: return world.energy && world.energy[neighbor] >= (threshold || 1) ? 255 : 0;
-    case SENSOR_MODE.FILL: {
+    default: return 0;
+  }
+}
+
+// New sensor vocabulary has its own material identity. Historically unknown
+// SENSOR program bytes remain inert, including in accepted version-1 worlds.
+function probe(context) {
+  const { world, index } = context;
+  const neighbor = sensedIndex(context);
+  if (neighbor < 0) return 0;
+  const threshold = world.state[index] || 1;
+  switch (world.program[index]) {
+    case PROBE_MODE.ENERGY: return world.energy && world.energy[neighbor] >= threshold ? 255 : 0;
+    case PROBE_MODE.FILL: {
       let occupied = Number(world.material[neighbor] === MAT.WATER);
       for (let direction = 0; direction < 4; direction++) {
         const adjacent = world.neighbor(neighbor, direction);
         if (adjacent >= 0 && world.material[adjacent] === MAT.WATER) occupied++;
       }
-      return occupied >= (threshold || 1) ? 255 : 0;
+      return occupied >= threshold ? 255 : 0;
     }
     default: return 0;
   }
@@ -351,6 +364,7 @@ const RULES = new Map([
     return c.world.tickCount % (2 * halfPeriod) < halfPeriod ? 255 : 0;
   }],
   [MAT.SENSOR, sensor],
+  [MAT.PROBE, probe],
   [MAT.HEATER, (c) => maxInput(c)],
   [MAT.COOLER, (c) => maxInput(c)],
   [MAT.PUMP, (c) => {

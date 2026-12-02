@@ -11,7 +11,7 @@ export const MAT = Object.freeze({
   CONVEYOR: 38, COOLER: 39, THRESHOLD: 40, SPLITTER: 41,
   BATTERY: 42, POWER_BUS: 43, GENERATOR: 44, SORTER: 45,
   VESSEL: 46, GROWTH_APEX: 47, SCAFFOLD: 48,
-  SHUTTLE: 49,
+  SHUTTLE: 49, PROBE: 50,
 });
 
 const rows = [
@@ -65,6 +65,7 @@ const rows = [
   ['GROWTH_APEX', 'Vascular growth apex', 'active', '#b2eb84', 'static', 255, 4, true, 'Resource-paid growth differentiates into directed vessels; bounded branching and foraging variants.'],
   ['SCAFFOLD', 'Structural memory rail', 'active', '#a5d6c4', 'static', 255, 4, true, 'Stores one adjacent channel template in physical matter; spends local resource to reconstruct it.'],
   ['SHUTTLE', 'Reversible material shuttle', 'machine', '#d1b3dd', 'static', 255, 4, true, 'Opposed local commands move a physical token forward or backward; simultaneous commands hold position.'],
+  ['PROBE', 'Energy / fill probe', 'computation', '#82d6df', 'static', 255, 4, true, 'Program 0 measures adjacent finite energy; program 1 counts local water occupancy. State sets the threshold.'],
 ];
 
 const defaults = {

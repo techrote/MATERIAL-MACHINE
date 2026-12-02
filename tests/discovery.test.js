@@ -152,3 +152,38 @@ test('tournament refinement preserves cross-campaign founder lineage and exact c
   assert.equal(full.results[0].generation, 'reseeded-archive-founder');
   assert.deepEqual(await runDiscovery(partial), full);
 });
+
+test('archive admission reconstructs replacements and rejects edited functional evidence', async () => {
+  const report = await runDiscovery(config);
+  assert.ok(report.archiveHistory.length > 0);
+  const edits = [
+    copy => { delete copy.archive[Object.keys(copy.archive)[0]]; },
+    copy => copy.archiveHistory.pop(),
+    copy => copy.archiveHistory[0].quality++,
+    copy => { copy.results[0].archiveAccepted = !copy.results[0].archiveAccepted; },
+    copy => { copy.results[1].id = copy.results[0].id; },
+    copy => { const descriptors = copy.results[0].descriptors; const key = Object.keys(descriptors)[0]; descriptors.unknown = descriptors[key]; delete descriptors[key]; },
+    copy => { delete copy.results[0].controls['no-energy']; },
+    copy => { copy.results[0].samples = []; },
+  ];
+  for (const edit of edits) { const copy = structuredClone(report); edit(copy); assert.throws(() => validateDiscoveryCheckpoint(copy)); }
+  const sort = value => Array.isArray(value) ? value.map(sort) : value && typeof value === 'object'
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sort(value[key])])) : value;
+  assert.doesNotThrow(() => validateDiscoveryCheckpoint(sort(report)));
+});
+
+test('pending candidate cannot switch physics, programs or its initial inventory', async () => {
+  let batches = 0;
+  const report = await runDiscovery(config, { shouldStop: () => batches >= 3, onProgress: () => batches++ });
+  for (const edit of [
+    copy => { const doc = copy.pending.evaluation.snapshots.intact; doc.energyMode = 'ideal'; doc.runs.forEach(run => run.pop()); },
+    copy => { copy.pending.evaluation.snapshots.intact.programs[0].code[0] = { op: 'constant', reg: 'a', value: 99 }; },
+    copy => copy.pending.evaluation.trackers.intact.initialResource++,
+    copy => { copy.pending.evaluation.trackers.intact.instructions = -1; },
+  ]) { const copy = structuredClone(report); edit(copy); assert.throws(() => validateDiscoveryCheckpoint(copy)); }
+});
+
+test('single-genome replay ignores unrelated search founders', async () => {
+  const genome = createGenome('lift', 11), options = { ticks: 80, bases: [createGenome('tissue', 12)] };
+  assert.deepEqual(await evaluateGenome(genome, options), await evaluateGenome(genome, { ticks: 80 }));
+});

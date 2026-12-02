@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, MAT } from '../src/engine.js';
 import { encodeWorld, decodeWorld, validateWorldDocument } from '../src/io/world-format.js';
-import { validatePrograms, SENSOR_MODE } from '../src/materials/computation.js';
+import { validatePrograms, PROBE_MODE } from '../src/materials/computation.js';
 
 function pumpFixture({ energy = 24, blocked = false, signal = true } = {}) {
   const w = createWorld({ width: 12, height: 12, seed: 72, energyMode: 'finite' });
@@ -191,11 +191,76 @@ test('energy-aware sensors and bounded programs observe energy without spending 
   const w = createWorld({ width: 10, height: 8, energyMode: 'finite', programs });
   w.setCell(3, 3, MAT.WALL, { energy: 20 });
   w.setCell(4, 3, MAT.PROGRAM, { orientation: 1 });
-  w.setCell(3, 4, MAT.SENSOR, { orientation: 2, program: SENSOR_MODE.ENERGY, state: 10 });
+  w.setCell(3, 4, MAT.PROBE, { orientation: 2, program: PROBE_MODE.ENERGY, state: 10 });
   w.step();
   assert.equal(w.state[w.index(4, 3)], 24);
   assert.equal(w.signal[w.index(4, 3)], 24);
   assert.equal(w.signal[w.index(3, 4)], 255);
   assert.equal(w.energyAudit().stored, 20);
+  assert.ok(w.audit().ok);
+});
+
+test('contending physical pumps charge only the accepted mover and retain the losing reservoir', () => {
+  const winners = new Set();
+  for (let seed = 0; seed < 32; seed++) {
+    const w = createWorld({ width: 10, height: 10, seed, energyMode: 'finite' });
+    w.setCell(4, 5, MAT.PUMP, { orientation: 1, energy: 8 });
+    w.setCell(5, 4, MAT.PUMP, { orientation: 2, energy: 8 });
+    w.setCell(3, 5, MAT.NUTRIENT, { resource: 0, state: 11 });
+    w.setCell(5, 3, MAT.NUTRIENT, { resource: 0, state: 22 });
+    w.setCell(4, 4, MAT.SOURCE, { orientation: 2 });
+    w.setCell(6, 4, MAT.SOURCE, { orientation: 3 });
+    w.step(2);
+    const winner = w.state[w.index(5, 5)];
+    winners.add(winner);
+    assert.ok(winner === 11 || winner === 22);
+    assert.equal(w.energy[w.index(4, 5)], winner === 11 ? 0 : 8);
+    assert.equal(w.energy[w.index(5, 4)], winner === 22 ? 0 : 8);
+    assert.equal(w.energyStats.committedActuations, 1);
+    assert.equal(w.energyStats.transportWork, 6);
+    assert.equal(w.energyStats.dissipated, 2);
+    assert.equal(w.count(MAT.NUTRIENT), 2);
+    assert.ok(w.audit().ok);
+  }
+  assert.equal(winners.size, 2, 'both sides can win across the fixed seeded panel');
+});
+
+test('an actuator destroyed and recreated after requesting work cannot spend its replacement energy', () => {
+  const w = createWorld({ width: 8, height: 8, energyMode: 'finite' });
+  w.setCell(2, 3, MAT.NUTRIENT, { resource: 0 });
+  w.setCell(3, 3, MAT.PUMP, { energy: 8 });
+  const source = w.index(2, 3), destination = w.index(4, 3), owner = w.index(3, 3);
+  w.addSystem({ id: 'queue-before-replacement', step(world) {
+    assert.equal(world.queueMove(source, destination, { energySource: owner, energyCost: 8 }), true);
+  } });
+  w.addSystem({ id: 'replace-actuator', step(world) {
+    world.transform(owner, MAT.WALL);
+    world.transform(owner, MAT.PUMP);
+  } });
+  w.step();
+  assert.equal(w.material[source], MAT.NUTRIENT);
+  assert.equal(w.material[destination], MAT.EMPTY);
+  assert.equal(w.energy[owner], 8);
+  assert.equal(w.energyStats.committedActuations, 0);
+  assert.equal(w.metrics.rejectedMoves, 1);
+  assert.ok(w.audit().ok);
+});
+
+test('multiple queued moves sharing one finite reservoir cannot overdraw its budget', () => {
+  const w = createWorld({ width: 8, height: 8, energyMode: 'finite' });
+  const owner = w.index(3, 3);
+  w.setCell(3, 3, MAT.BATTERY, { energy: 8 });
+  w.setCell(3, 2, MAT.NUTRIENT, { resource: 0, state: 11 });
+  w.setCell(3, 4, MAT.NUTRIENT, { resource: 0, state: 22 });
+  w.addSystem({ id: 'shared-reservoir', step(world) {
+    for (const y of [2, 4]) world.queueMove(world.index(3, y), world.index(4, y),
+      { energySource: owner, energyCost: 8 });
+  } });
+  w.step();
+  assert.equal([2, 4].filter(y => w.material[w.index(4, y)] === MAT.NUTRIENT).length, 1);
+  assert.equal(w.energyStats.committedActuations, 1);
+  assert.equal(w.energyStats.deniedActuations, 1);
+  assert.equal(w.energyAudit().stored, 0);
+  assert.equal(w.count(MAT.NUTRIENT), 2);
   assert.ok(w.audit().ok);
 });
