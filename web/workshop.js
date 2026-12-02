@@ -52,8 +52,8 @@ export function createWorkshop(context){
  function afterStep(count){if(state.comparison&&$('sync-machine').checked&&!state.comparison.error){try{state.comparison.world.step(count);}catch(e){state.comparison.error=e.message;$('sync-machine').checked=false;}}}
  function update(){
   if(!state.comparison)return;const a=context.world(),b=state.comparison.world;drawMini($('machine-comparison-canvas'),b);
-  if(a.size!==b.size){$('machine-delta').textContent='Different world sizes';return;}
-  let sites=0;for(let i=0;i<a.size;i++)if(a.material[i]!==b.material[i]||a.resource[i]!==b.resource[i]||a.signal[i]!==b.signal[i])sites++;
+  if(a.width!==b.width||a.height!==b.height){$('machine-delta').textContent='Different world dimensions';return;}
+  const fields=['material','temperature','signal','state','resource','orientation','program'];let sites=0;for(let i=0;i<a.size;i++)if(fields.some(k=>a[k][i]!==b[k][i])||(a.energy?.[i]??0)!==(b.energy?.[i]??0))sites++;
   const am=context.experiment().measure(a),bm=state.comparison.experiment.measure(b),pairs=[];
   for(const [key,value]of Object.entries(am))if(typeof value==='number'&&typeof bm[key]==='number'&&pairs.length<4)pairs.push(`${key}: ${value.toFixed(1)} / ${bm[key].toFixed(1)}`);
   $('machine-delta').textContent=`Current / baseline · ticks ${a.tickCount} / ${b.tickCount} · ${sites} changed sites. ${pairs.join(' · ')}${state.comparison.error?' · Baseline halted: '+state.comparison.error:''}`;
@@ -66,17 +66,18 @@ export function createWorkshop(context){
   if(parent){state.comparison={world:parent,experiment:{measure:w=>measureGenomeWorld(w,candidate.genome)},error:null};$('machine-comparison').hidden=false;$('sync-machine').checked=true;}
   $('material-discovery-dialog').close();changed();
  }
+ function canResume(archive){return archive&&archive.status!=='complete'&&archive.config.candidates<=64&&archive.config.ticks<=320&&archive.config.batchTicks<=8;}
  function showCampaign(){
   const archive=state.campaign;if(!archive)return;
-  $('save-material-discovery').disabled=false;$('resume-material-discovery').disabled=archive.status==='complete';
+  $('save-material-discovery').disabled=false;$('resume-material-discovery').disabled=!canResume(archive);
   $('material-discovery-progress').max=archive.config.candidates;$('material-discovery-progress').value=archive.nextIndex;
-  $('material-discovery-status').textContent=`${archive.nextIndex} evaluated · ${archive.summary?.functional??0} functional · ${archive.summary?.failed??0} failed · ${Object.keys(archive.archive).length} occupied niches · ${archive.status}`;
+  $('material-discovery-status').textContent=`${archive.nextIndex} evaluated · ${archive.summary?.functional??0} functional · ${archive.summary?.failed??0} failed · ${Object.keys(archive.archive).length} occupied niches · ${archive.status}${archive.status!=='complete'&&!canResume(archive)?' · Inspect here; resume this larger campaign with the headless discovery tool.':''}`;
   const root=$('material-discovery-results');root.replaceChildren();
   for(const candidate of discoveryElites(archive).sort((a,b)=>b.quality-a.quality).slice(0,16)){
    const card=document.createElement('article');card.className='discovery-card';
    const title=document.createElement('h3');title.textContent=candidate.genome.domain+' · '+candidate.id;
    const info=document.createElement('p');info.className='small-copy';info.textContent=`Quality ${Number(candidate.quality).toFixed(3)} · ${candidate.functional?'functional':'bounded candidate'} · parent ${candidate.parent??'founder'}`;
-   const details=document.createElement('pre');details.textContent=JSON.stringify({measurements:candidate.metrics,controls:candidate.controls,descriptors:candidate.descriptors},null,2).slice(0,1800);
+   const details=document.createElement('pre');details.textContent=JSON.stringify({measurements:candidate.controls?.intact,causal:candidate.causal,controls:candidate.controls,descriptors:candidate.descriptors},null,2).slice(0,1800);
    const load=document.createElement('button');load.className='quiet';load.textContent='Build this candidate';load.onclick=guard(()=>inspectCandidate(candidate));
    const mutate=document.createElement('button');mutate.className='quiet';mutate.textContent='Mutate & compare';mutate.onclick=guard(()=>inspectCandidate(candidate,true));
    card.append(title,info,details,load,mutate);root.append(card);
@@ -84,6 +85,7 @@ export function createWorkshop(context){
   if(!root.children.length){const p=document.createElement('p');p.textContent='No functional niche retained. Failed and rejected candidates remain in the archive.';root.append(p);}
  }
  async function search(input){
+  const config=input?.config??input;if(!config||config.candidates>64||config.ticks>320||(config.batchTicks??8)>8)throw new Error('Browser search supports at most 64 candidates, 320 ticks and batches of eight. Larger archives remain inspectable; resume them with the headless tool.');
   if(state.busy)return;state.busy=true;state.stop=false;context.setRunning(false);
   $('run-material-discovery').disabled=true;$('stop-material-discovery').disabled=false;$('resume-material-discovery').disabled=true;
   try{
@@ -91,7 +93,7 @@ export function createWorkshop(context){
     $('material-discovery-progress').max=p.total;$('material-discovery-progress').value=p.completed;
     $('material-discovery-status').textContent=`${p.completed} / ${p.total} evaluated · candidate tick ${p.pendingTick??0} · ${p.archiveCells??0} niches`;
    }});showCampaign();
-  }finally{state.busy=false;$('run-material-discovery').disabled=false;$('stop-material-discovery').disabled=true;$('resume-material-discovery').disabled=!state.campaign||state.campaign.status==='complete';}
+  }finally{state.busy=false;$('run-material-discovery').disabled=false;$('stop-material-discovery').disabled=true;$('resume-material-discovery').disabled=!canResume(state.campaign);}
  }
  $('workshop-tool').onchange=()=>setTool($('workshop-tool').value);
  for(const id of ['selection-x','selection-y','selection-w','selection-h'])$(id).onchange=guard(()=>{state.selection={x:Number($('selection-x').value),y:Number($('selection-y').value),width:Number($('selection-w').value),height:Number($('selection-h').value)};changed();});

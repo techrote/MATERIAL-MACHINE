@@ -424,6 +424,10 @@ export function createComputationSystem({ mode = 'adaptive' } = {}) {
         for (let i = 0; i < world.size; i++) evaluate(i);
         for (let i = 0; i < world.size; i++) commit(i);
       } else {
+        if (world.metrics.activeChunks === 0) {
+          Object.assign(world.metrics, stats);
+          return;
+        }
         if (workIndices?.length !== world.size) workIndices = new Int32Array(world.size);
         let count = 0;
         // An inactive signal is a settled fixed point. Any supported scalar or

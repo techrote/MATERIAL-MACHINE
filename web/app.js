@@ -41,7 +41,8 @@ function chooseMaterial(id) {
 }
 function palette(filter = '') {
   $('material-palette').replaceChildren();
-  for (const family of ['computation', 'machine', 'active', 'passive', 'fluid', 'thermal', 'reactive']) {
+  const families = [...new Set(['computation', 'machine', 'energy', 'active', 'passive', 'fluid', 'thermal', 'reactive', ...MATERIALS.map(m => m.family)])];
+  for (const family of families) {
     const list = MATERIALS.filter(m => m.family === family && `${m.name} ${m.key}`.toLowerCase().includes(filter.toLowerCase()));
     if (!list.length) continue;
     const heading = document.createElement('div'); heading.className = 'material-group'; heading.textContent = family;

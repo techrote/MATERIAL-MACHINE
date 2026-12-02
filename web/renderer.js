@@ -3,7 +3,7 @@ import { MATERIALS, MAT, DX, DY } from '../src/core/materials.js';
 const colors = MATERIALS.map(m => [1, 3, 5].map(p => parseInt(m.color.slice(p, p + 2), 16)));
 const directed = new Set([MAT.WIRE, MAT.SOURCE, MAT.SWITCH, MAT.NOT, MAT.AND, MAT.OR, MAT.XOR,
   MAT.LATCH, MAT.CLOCK, MAT.SENSOR, MAT.PUMP, MAT.PISTON, MAT.PROGRAM, MAT.TISSUE,
-  MAT.TIP, MAT.CONVEYOR, MAT.THRESHOLD, MAT.SPLITTER, MAT.SORTER, MAT.VESSEL, MAT.GROWTH_APEX, MAT.SCAFFOLD]);
+  MAT.TIP, MAT.CONVEYOR, MAT.THRESHOLD, MAT.SPLITTER, MAT.SORTER, MAT.VESSEL, MAT.GROWTH_APEX, MAT.SCAFFOLD,MAT.SHUTTLE]);
 
 /** Read-only presentation: this class never changes authoritative world state. */
 export class WorldRenderer {

@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {EXPERIMENTS,instantiateExperiment} from '../src/experiments/index.js';
-import {MAT} from '../src/engine.js';
+import {MAT,MATERIALS} from '../src/engine.js';
 import {runReplay} from '../src/io/replay.js';
 import {validateDiscoveryCheckpoint} from '../src/discovery/index.js';
 const root=resolve(import.meta.dirname,'..'),name=process.argv.includes('--firefox')?'firefox':'chromium';
@@ -14,13 +14,13 @@ const out=resolve(process.env.MM_RENAISSANCE_OUTPUT||`.browser-renaissance/${nam
 const driver=process.env.MM_PLAYWRIGHT_MODULE||'playwright',playwright=await import(driver.startsWith('/')?pathToFileURL(driver):driver);
 const artifact=resolve(process.env.MM_ARTIFACT||'dist/MATERIAL-MACHINE.html'),bytes=await readFile(artifact);
 const report={schema:'material-machine/browser-renaissance',version:1,browser:name,sourceCommit:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),artifactSHA256:createHash('sha256').update(bytes).digest('hex'),checks:[],errors:[],network:[],status:'running'};
-let browser;const check=(name,data={})=>report.checks.push({name,...data});
+let browser,page;const check=(name,data={})=>report.checks.push({name,...data});
 try{
  const executablePath=process.env[name==='chromium'?'MM_CHROMIUM_PATH':'MM_FIREFOX_PATH'];
  browser=await playwright[name].launch({headless:true,...(executablePath?{executablePath}:{}),args:name==='chromium'?['--no-sandbox','--disable-dev-shm-usage']:[]});report.browserVersion=browser.version();
- const context=await browser.newContext({viewport:{width:1600,height:1050},offline:true,acceptDownloads:true}),page=await context.newPage();
+ const context=await browser.newContext({viewport:{width:1600,height:1050},offline:true,acceptDownloads:true});page=await context.newPage();
  page.on('pageerror',e=>report.errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()))report.network.push(r.url());});
- await page.goto(pathToFileURL(artifact).href);await page.waitForFunction(()=>!!window.materialLab);check('standalone-launch');
+ await page.goto(pathToFileURL(artifact).href);await page.waitForFunction(()=>!!window.materialLab);check('standalone-launch');assert.equal(await page.locator('.material-button').count(),MATERIALS.length);check('all-registered-materials-authorable',{materials:MATERIALS.length});
  for(const experiment of EXPERIMENTS){
   const {world}=instantiateExperiment(experiment.id);world.step(experiment.ticks);const expected=world.hash();
   const actual=await page.evaluate(({id,ticks})=>{materialLab.loadScene(id);materialLab.step(ticks);return {hash:materialLab.hash(),audit:materialLab.audit(),energy:materialLab.world.energyAudit()};},{id:experiment.id,ticks:experiment.ticks});
@@ -47,5 +47,5 @@ try{
  await page.click('#step-many');check('searched-candidate-built-in-workshop');await page.screenshot({path:resolve(out,'discovered-machine.png'),fullPage:true});
  await page.setViewportSize({width:900,height:900});await page.screenshot({path:resolve(out,'compact-layout.png'),fullPage:true});
  assert.equal(report.network.length,0);assert.equal(report.errors.length,0);check('offline-zero-network-and-no-page-errors');report.status='passed';
-}catch(error){report.status='failed';report.failure={message:error.message,stack:error.stack};throw error;}
+}catch(error){report.status='failed';report.failure={message:error.message,stack:error.stack};if(page)try{await page.screenshot({path:resolve(out,'failure.png'),fullPage:true});await writeFile(resolve(out,'failure-dom.html'),await page.content());}catch{}throw error;}
 finally{await browser?.close();await writeFile(resolve(out,'report.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({status:report.status,browser:name,checks:report.checks.length,output:out}));}

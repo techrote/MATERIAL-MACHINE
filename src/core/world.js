@@ -306,6 +306,7 @@ export class World {
 
   /** Iterate each cell in the frozen physics work set once, in canonical order. */
   forEachActiveCell(callback) {
+    if (this.metrics.activeChunks === 0) return;
     for (let cy = 0; cy < this.chunkRows; cy++) {
       const y0 = cy * this.chunkSize;
       const y1 = Math.min(y0 + this.chunkSize, this.height);
