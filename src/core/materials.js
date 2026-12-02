@@ -9,6 +9,9 @@ export const MAT = Object.freeze({
   ROOT: 30, TISSUE: 31, STEM: 31, TIP: 32, BUD: 32, SEED: 33,
   SHELL: 34, REPAIR: 35, INHIBITOR: 36, BRITTLE: 37,
   CONVEYOR: 38, COOLER: 39, THRESHOLD: 40, SPLITTER: 41,
+  BATTERY: 42, POWER_BUS: 43, GENERATOR: 44, SORTER: 45,
+  VESSEL: 46, GROWTH_APEX: 47, SCAFFOLD: 48,
+  SHUTTLE: 49,
 });
 
 const rows = [
@@ -54,6 +57,14 @@ const rows = [
   ['COOLER', 'Cooler', 'thermal', '#7fb7d6', 'static', 255, 12, true, 'Explicit external heat sink.'],
   ['THRESHOLD', 'Comparator', 'computation', '#b9a1df', 'static', 255, 4, false, 'Thresholds an incoming signal.'],
   ['SPLITTER', 'Signal junction', 'computation', '#70c9b4', 'static', 255, 4, false, 'One directed input and three output ports.'],
+  ['BATTERY', 'Energy reservoir', 'energy', '#ead174', 'static', 255, 4, false, 'Finite stored energy; shares energy with adjacent power conductors.'],
+  ['POWER_BUS', 'Power conduit', 'energy', '#df9a51', 'static', 255, 4, false, 'Conservatively transports energy, separately from information signals.'],
+  ['GENERATOR', 'Resource converter', 'energy', '#e6b57c', 'static', 255, 4, true, 'Consumes finite resource: one resource unit becomes sixteen model energy tokens.'],
+  ['SORTER', 'Material router', 'machine', '#c9a1d8', 'static', 255, 4, true, 'Routes actual matter according to its material ID; program byte selects the forward material.'],
+  ['VESSEL', 'Directed resource vessel', 'active', '#59b6a2', 'static', 255, 4, true, 'Acquires nearby nutrient and transports finite resource through local directed ports.'],
+  ['GROWTH_APEX', 'Vascular growth apex', 'active', '#b2eb84', 'static', 255, 4, true, 'Resource-paid growth differentiates into directed vessels; bounded branching and foraging variants.'],
+  ['SCAFFOLD', 'Structural memory rail', 'active', '#a5d6c4', 'static', 255, 4, true, 'Stores one adjacent channel template in physical matter; spends local resource to reconstruct it.'],
+  ['SHUTTLE', 'Reversible material shuttle', 'machine', '#d1b3dd', 'static', 255, 4, true, 'Opposed local commands move a physical token forward or backward; simultaneous commands hold position.'],
 ];
 
 const defaults = {
@@ -61,6 +72,8 @@ const defaults = {
   CLOCK: { state: 8 }, HEATER: { state: 16 }, COOLER: { state: 8 },
   NUTRIENT: { resource: 64 }, ROOT: { resource: 0 }, TIP: { resource: 48 },
   SEED: { resource: 64 }, REPAIR: { resource: 16 },
+  SORTER: { program: MAT.SAND }, GROWTH_APEX: { resource: 96 },
+  SCAFFOLD: { state: MAT.TISSUE, resource: 16 },
 };
 export const MATERIALS = Object.freeze(rows.map((r, id) => Object.freeze({
   id, key: r[0], name: r[1], family: r[2], color: r[3], motion: r[4],

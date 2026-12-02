@@ -1,3 +1,4 @@
+import { createWorkshop } from './workshop.js';
 import { MAT, MATERIALS, DIRECTIONS, ENGINE_VERSION } from '../src/engine.js';
 import { EXPERIMENTS, instantiateExperiment } from '../src/experiments/index.js';
 import { encodeWorld, decodeWorld, MAX_IMPORT_BYTES } from '../src/io/world-format.js';
@@ -7,6 +8,7 @@ import { WorldRenderer } from './renderer.js';
 
 const $ = id => document.getElementById(id);
 const renderer = new WorldRenderer($('world'), $('world-stage'));
+let workshop = null;
 let world, experiment, recorder, running = false, selected = MAT.WIRE;
 let probe = null, pinned = false, checkpoint = null, painting = false, erase = false, lastPoint = null;
 let dirty = true, lastFrame = 0, accumulator = 0, lastMetrics = 0, toastTimer, measuredHash = null;
@@ -79,7 +81,7 @@ function loadScene(id, seed) {
   $('scene-description').textContent = experiment.description;
   $('scene-category').textContent = experiment.category ?? (experiment.id.includes('organism') ? 'Active matter' : 'Material machines');
   $('world-size').textContent = `${world.width} × ${world.height}`;
-  setupActions(); renderer.resize(world); updateMetrics(true); dirty = true; log(`Loaded ${experiment.name}`);
+  setupActions(); renderer.resize(world); workshop?.worldChanged(); updateMetrics(true); dirty = true; log(`Loaded ${experiment.name}`);
   return world;
 }
 function showInspector() {
@@ -90,7 +92,7 @@ function showInspector() {
   const i = world.index(probe.x, probe.y), m = MATERIALS[world.material[i]];
   $('inspect-position').textContent = `${probe.x},${probe.y}${pinned ? ' PINNED' : ''}`;
   $('inspector-empty').hidden = true; $('inspector').hidden = false;
-  $('inspector').innerHTML = `<div class="inspector-title"><span class="swatch" style="background:${m.color}"></span>${m.name}</div><div class="inspector-grid"><div><span>SIGNAL</span><b>${world.signal[i]} / 255</b></div><div><span>TEMPERATURE</span><b>${world.temperature[i]}° model</b></div><div><span>RESOURCE</span><b>${world.resource[i]}</b></div><div><span>STATE</span><b>${world.state[i]}</b></div><div><span>FACING</span><b>${DIRECTIONS[world.orientation[i]]}</b></div><div><span>PROGRAMME</span><b>${world.program[i]}</b></div></div><div class="signal-meter"><i style="width:${world.signal[i] / 255 * 100}%"></i></div>`;
+  $('inspector').innerHTML = `<div class="inspector-title"><span class="swatch" style="background:${m.color}"></span>${m.name}</div><div class="inspector-grid"><div><span>SIGNAL</span><b>${world.signal[i]} / 255</b></div><div><span>TEMPERATURE</span><b>${world.temperature[i]}° model</b></div><div><span>RESOURCE</span><b>${world.resource[i]}</b></div><div><span>STATE</span><b>${world.state[i]}</b></div><div><span>FACING</span><b>${DIRECTIONS[world.orientation[i]]}</b></div><div><span>PROGRAMME</span><b>${world.program[i]}</b></div>${world.energy ? `<div><span>ENERGY TOKENS</span><b>${world.energy[i]}</b></div>` : ''}</div><div class="signal-meter"><i style="width:${world.signal[i] / 255 * 100}%"></i></div>`;
 }
 function updateMetrics(hash = false) {
   if (!world) return;
@@ -100,7 +102,8 @@ function updateMetrics(hash = false) {
   $('occupied').textContent = totals.occupied.toLocaleString();
   $('awake').textContent = `${world.activeChunks.reduce((a, b) => a + b, 0)} / ${world.chunkCount}`;
   $('actuator-moves').textContent = String(metrics.actuatorMoves ?? 0);
-  const measurements = experiment.measure(world);
+  const measurements = { ...experiment.measure(world) };
+  if (world.energy) { const e=world.energyAudit(); Object.assign(measurements,{energyStored:e.stored,transportWork:e.transportWork,thermalWork:e.thermalWork,energyDissipated:e.dissipated,energyResidual:e.residual}); }
   $('measurements').replaceChildren();
   for (const [key, value] of Object.entries(measurements)) {
     if (typeof value === 'object') continue;
@@ -116,14 +119,15 @@ function updateMetrics(hash = false) {
   if (hash) measuredHash = { world, tick: world.tickCount, hash: world.hash() };
   $('state-hash').textContent = measuredHash?.world === world && measuredHash.tick === world.tickCount
     ? measuredHash.hash : 'Measure current state →';
+  workshop?.update();
   showInspector();
 }
 function advance(count = 1) {
-  world.step(count); dirty = true; updateMetrics(!running); return world.hash();
+  world.step(count); workshop?.afterStep(count); dirty = true; updateMetrics(!running); return world.hash();
 }
 function brushProperties() {
   return { orientation: Number($('orientation').value), state: Number($('brush-state').value),
-    resource: Number($('brush-resource').value), temperature: Number($('brush-temperature').value), program: Number($('brush-program').value) };
+    resource: Number($('brush-resource').value), temperature: Number($('brush-temperature').value), program: Number($('brush-program').value), ...(world.energyMode === 'finite' ? { energy: Number($('brush-energy').value) } : {}) };
 }
 function paint(point) {
   measuredHash = null;
@@ -145,10 +149,11 @@ function download(name, data) {
   link.href = url; link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   log(`Saved ${name}`);
 }
-function installImported(next, name) {
+function installImported(next, name, suppliedExperiment = null) {
   setRunning(false); world = next; probe = null; pinned = false; checkpoint = null; $('rewind').disabled = true;
   experiment = { id: 'imported', name, description: 'Imported material state. Historical experiment telemetry is reset; authoritative cell state and tick are preserved.',
-    measure: w => ({ occupied: w.measure().occupied, resources: w.measure().resource }), annotations: [] };
+    measure: w => ({ occupied: w.measure().occupied, resources: w.measure().resource }), annotations: [], ...(suppliedExperiment||{}) };
+  experiment.id = 'imported';
   recorder = new InputRecorder(world, name);
   $('scene').querySelector('option[value="imported"]')?.remove();
   const importedOption = document.createElement('option'); importedOption.value = 'imported';
@@ -156,10 +161,11 @@ function installImported(next, name) {
   $('scene').value = 'imported'; $('seed').value = world.seed;
   $('reseed').disabled = true; $('seed').disabled = true;
   $('scene-description').textContent = experiment.description; $('scene-category').textContent = 'Imported';
-  $('world-size').textContent = `${world.width} × ${world.height}`; setupActions(); renderer.resize(world); updateMetrics(true); dirty = true; log(`Loaded ${name}`);
+  $('world-size').textContent = `${world.width} × ${world.height}`; setupActions(); renderer.resize(world); workshop?.worldChanged(); updateMetrics(true); dirty = true; log(`Loaded ${name}`);
 }
 function importDocument(text) {
   const doc = typeof text === 'string' ? JSON.parse(text) : text;
+  if (doc.schema === 'material-machine/selection') { workshop.importSelection(doc); toast('Selection ready to place.'); return; }
   if (doc.schema === 'material-machine/replay') {
     const result = runReplay(text); installImported(result.world, 'Replayed experiment');
     toast(result.verified ? 'Input stream replayed; final hash verified.' : 'Input stream replayed; no expected final hash was supplied.');
@@ -224,17 +230,21 @@ $('world').addEventListener('pointerdown', e => guarded(() => {
   e.preventDefault(); $('world').focus();
   const point = renderer.point(e, world);
   if (e.shiftKey) { probe = point; pinned = !pinned; showInspector(); dirty = true; return; }
+  if (workshop?.pointerDown(e, point)) { $('world').setPointerCapture(e.pointerId); return; }
+  workshop?.beforePaint();
   painting = true; erase = e.button === 2; lastPoint = point;
   $('world').setPointerCapture(e.pointerId); paint(point); updateMetrics(false);
 }));
 $('world').addEventListener('pointermove', e => guarded(() => {
   const point = renderer.point(e, world);
+  workshop?.pointerMove(point);
   $('cursor-position').textContent = `${point.x}, ${point.y}`;
   if (!pinned) { probe = point; showInspector(); }
   if (painting) { stroke(lastPoint ?? point, point); lastPoint = point; }
   dirty = true;
 }));
 function finishStroke() {
+  workshop?.pointerUp();
   if (painting) { log(erase ? 'Cut material' : `Painted ${MATERIALS[selected].name}`); updateMetrics(true); }
   painting = false; lastPoint = null;
 }
@@ -245,7 +255,7 @@ document.addEventListener('keydown', event => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName) || document.querySelector('dialog[open]')) return;
   if (event.code === 'Space') { event.preventDefault(); setRunning(!running); }
   if (event.key === '.') guarded(() => { setRunning(false); advance(); });
-  if (event.key.toLowerCase() === 'r') $('orientation').value = (Number($('orientation').value) + 1) % 4;
+  if (event.key.toLowerCase() === 'r' && !workshop?.rotateKey()) $('orientation').value = (Number($('orientation').value) + 1) % 4;
   if (event.key === 'Escape') { pinned = false; probe = null; dirty = true; }
 });
 new ResizeObserver(() => { if (world) { renderer.resize(world); dirty = true; } }).observe($('world-stage'));
@@ -256,18 +266,24 @@ function frame(now) {
     accumulator = Math.min(8, accumulator + elapsed * Number($('speed').value) / 1000);
     const start = performance.now(); let steps = 0;
     while (accumulator >= 1 && steps < 8 && performance.now() - start < 12) {
-      try { world.step(); } catch (error) { setRunning(false); toast(error.message, true); log(error.message); break; }
+      try { world.step(); workshop?.afterStep(1); } catch (error) { setRunning(false); toast(error.message, true); log(error.message); break; }
       accumulator -= 1; steps++; dirty = true;
     }
   }
   if (dirty && world) {
     renderer.render(world, { overlay: $('overlay').value, grid: $('show-grid').checked, chunks: $('show-chunks').checked,
-      annotations: $('show-labels').checked ? experiment.annotations ?? [] : [], probe });
+      annotations: $('show-labels').checked ? experiment.annotations ?? [] : [], probe, ...workshop?.overlay });
     $('render-time').textContent = `${renderer.frameMs.toFixed(2)} ms DRAW`; dirty = false;
   }
   if (now - lastMetrics > 250) { updateMetrics(false); lastMetrics = now; }
   requestAnimationFrame(frame);
 }
+workshop = createWorkshop({
+  world: () => world, experiment: () => experiment,
+  record: event => { measuredHash = null; recorder.apply(world, event); },
+  install: installImported, setRunning, toast, download,
+  changed: () => { dirty = true; },
+});
 const requestedScene = new URLSearchParams(location.search).get('scene');
 const validScene = requestedScene === null || EXPERIMENTS.some(e => e.id === requestedScene);
 loadScene(validScene ? requestedScene ?? 'material-computer' : 'material-computer');
@@ -276,7 +292,7 @@ $('loading').hidden = true;
 // Public inspection surface for repeatable browser qualification; no extra solver.
 window.materialLab = {
   get world() { return world; }, get experiment() { return experiment; },
-  get running() { return running; }, loadScene, step: advance, setRunning,
+  get running() { return running; }, get workshop() { return workshop; }, loadScene, step: advance, setRunning,
   hash: () => world.hash(), snapshot: () => encodeWorld(world), importDocument,
   measure: () => experiment.measure(world), audit: () => world.audit(),
 };

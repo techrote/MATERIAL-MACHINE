@@ -1,0 +1,43 @@
+name: Renaissance offline owner workflows
+on:
+  push:
+    branches: ['renaissance/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: renaissance-ui-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  offline-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build the exact standalone application
+        run: npm run build
+      - name: Install test-only browser driver
+        run: npm install --no-save --package-lock=false playwright@1.62.1
+      - name: Install browser
+        run: npx playwright install ${{ matrix.browser }} --with-deps
+      - name: Offline numerical and owner workflows
+        run: node tools/browser-renaissance.mjs --${{ matrix.browser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: MATERIAL-MACHINE-browser-${{ matrix.browser }}-${{ github.event.pull_request.head.sha || github.sha }}
+          include-hidden-files: true
+          path: |
+            dist/MATERIAL-MACHINE.html
+            dist/manifest.json
+            .browser-renaissance/

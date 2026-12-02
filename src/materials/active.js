@@ -1,4 +1,5 @@
 import { MAT } from '../core/materials.js';
+import { createMorphogenesisSystem } from './morphogenesis.js';
 
 /** Integer, deliberately bounded local developmental rules. */
 export const ACTIVE = Object.freeze({
@@ -275,6 +276,12 @@ function initialStatistics() {
 
 export function installActiveMatter(world) {
   world.activeStats = initialStatistics();
-  world.addSystem(createActiveSystem());
+  const historical = createActiveSystem();
+  const morphology = createMorphogenesisSystem();
+  world.addSystem({
+    id: 'active',
+    scratchBytes: () => historical.scratchBytes() + morphology.scratchBytes(),
+    step(w) { historical.step(w); morphology.step(w); },
+  });
   return world;
 }

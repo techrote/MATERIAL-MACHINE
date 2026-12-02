@@ -1,3 +1,3 @@
-export const ENGINE_VERSION = '0.1.0-genesis';
-export const SEMANTICS_VERSION = 1;
-export const FORMAT_VERSION = 1;
+export const ENGINE_VERSION = '0.2.0-renaissance';
+export const SEMANTICS_VERSION = 2;
+export const FORMAT_VERSION = 2;

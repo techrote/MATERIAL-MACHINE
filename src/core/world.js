@@ -14,7 +14,7 @@ const FIELD_TYPES = Object.freeze({
 });
 const FIELD_LIMITS = Object.freeze({
   temperature: [-32768, 32767], signal: [0, 255], state: [0, 65535],
-  resource: [0, 65535], orientation: [0, 3], program: [0, 255],
+  resource: [0, 65535], orientation: [0, 3], program: [0, 255], energy: [0, 65535],
 });
 const now = () => globalThis.performance?.now() ?? Date.now();
 
@@ -25,12 +25,13 @@ function integer(value, minimum, maximum, label) {
   return value;
 }
 
-function properties(props) {
+function properties(props, finiteEnergy = false) {
   if (props === null || typeof props !== 'object' || Array.isArray(props)) {
     throw new TypeError('Cell properties must be an object');
   }
   for (const key of Object.keys(props)) {
     if (!Object.hasOwn(FIELD_LIMITS, key)) throw new TypeError(`Unknown cell property: ${key}`);
+    if (key === 'energy' && !finiteEnergy) throw new TypeError('Energy properties require a finite-energy world');
     integer(props[key], FIELD_LIMITS[key][0], FIELD_LIMITS[key][1], key);
   }
   return props;
@@ -47,7 +48,7 @@ function accountingReason(reason) {
  * System order is insertion order and is part of an experiment's engine contract.
  */
 export class World {
-  constructor({ width, height, seed = 1, chunkSize = 16, sleeping = true } = {}) {
+  constructor({ width, height, seed = 1, chunkSize = 16, sleeping = true, energyMode = 'ideal' } = {}) {
     this.width = integer(width, 1, 4096, 'width');
     this.height = integer(height, 1, 4096, 'height');
     this.size = this.width * this.height;
@@ -55,11 +56,16 @@ export class World {
     this.seed = integer(seed, 0, 0xffffffff, 'seed');
     this.chunkSize = integer(chunkSize, 1, 128, 'chunkSize');
     if (typeof sleeping !== 'boolean') throw new TypeError('sleeping must be boolean');
+    if (energyMode !== 'ideal' && energyMode !== 'finite') throw new TypeError('energyMode must be ideal or finite');
     this.sleeping = sleeping;
+    Object.defineProperty(this, 'energyMode', { value: energyMode, enumerable: true });
     this.tickCount = 0;
     this.programs = [];
     this.systems = [];
     for (const field of CELL_FIELDS) this[field] = new FIELD_TYPES[field](this.size);
+    this.energy = energyMode === 'finite' ? new Uint16Array(this.size) : null;
+    this._energyExpected = 0;
+    this.energyStats = this._newEnergyStats();
     this.temperature.fill(AMBIENT_TEMPERATURE);
 
     this.chunkColumns = Math.ceil(this.width / this.chunkSize);
@@ -103,8 +109,59 @@ export class World {
       reactionMs: 0, actuatorMs: 0, systemsMs: Object.create(null),
       activeChunks: 0, sleepingChunks: 0, cellsProcessed: 0, thermalPairs: 0,
       proposals: 0, moves: 0, actuatorMoves: 0, contentions: 0,
-      rejectedMoves: 0, reactions: 0, heatInjected: 0,
+      rejectedMoves: 0, reactions: 0, heatInjected: 0, energyDenied: 0,
     };
+  }
+
+  _newEnergyStats(initial = 0) {
+    return {
+      initial, input: 0, removed: 0, converted: 0, resourceConsumed: 0,
+      transportWork: 0, thermalWork: 0, dissipated: 0,
+      transported: 0, committedActuations: 0, deniedActuations: 0,
+    };
+  }
+
+  /** Explicit laboratory charging; information, heat and resource remain separate. */
+  setEnergy(x, y, amount) {
+    if (!this.energy) throw new TypeError('Charging requires a finite-energy world');
+    integer(amount, 0, 65535, 'energy');
+    const index = this.index(x, y);
+    if (index < 0) return false;
+    return this.transform(index, this.material[index], { energy: amount }, 'editor-energy');
+  }
+
+  /** Charge only a committed model operation. Failed requests never spend energy. */
+  consumeEnergy(index, amount, { kind = 'transport', dissipation = 0 } = {}) {
+    integer(index, 0, this.size - 1, 'energy source');
+    integer(amount, 1, 65535, 'energy cost');
+    integer(dissipation, 0, amount, 'dissipation');
+    if (!['transport', 'thermal'].includes(kind)) throw new TypeError('Unknown energy work domain');
+    if (!this.energy) return true;
+    if (this.energy[index] < amount) {
+      this.metrics.energyDenied++;
+      this.energyStats.deniedActuations++;
+      return false;
+    }
+    this.energy[index] -= amount;
+    this._energyExpected -= amount;
+    this.energyStats[kind === 'thermal' ? 'thermalWork' : 'transportWork'] += amount - dissipation;
+    this.energyStats.dissipated += dissipation;
+    if (kind === 'transport') this.energyStats.committedActuations++;
+    this.markChanged(index);
+    return true;
+  }
+
+  /** Audited finite-energy token identity; the units are explicitly abstract. */
+  energyAudit() {
+    if (!this.energy) return { mode: 'ideal', ok: true, stored: null };
+    let stored = 0;
+    for (const value of this.energy) stored += value;
+    const s = this.energyStats;
+    const supplied = s.initial + s.input + s.converted;
+    const spent = s.removed + s.transportWork + s.thermalWork + s.dissipated;
+    const residual = supplied - spent - stored;
+    return { mode: 'finite', ok: residual === 0 && stored === this._energyExpected,
+      stored, expected: this._energyExpected, supplied, spent, residual, ...s };
   }
 
   index(x, y) {
@@ -126,10 +183,10 @@ export class World {
   random(index, salt = 0) { return cellRandom(this.seed, this.tickCount, index, salt); }
 
   /** Copies only requested authoritative fields; callers own the snapshot. */
-  capture(fields = CELL_FIELDS) {
+  capture(fields = this.energy ? [...CELL_FIELDS, 'energy'] : CELL_FIELDS) {
     const snapshot = { width: this.width, height: this.height, seed: this.seed, tickCount: this.tickCount };
     for (const field of fields) {
-      if (!CELL_FIELDS.includes(field)) throw new TypeError(`Unknown snapshot field: ${field}`);
+      if (!CELL_FIELDS.includes(field) && !(field === 'energy' && this.energy)) throw new TypeError(`Unknown snapshot field: ${field}`);
       snapshot[field] = this[field].slice();
     }
     return snapshot;
@@ -139,11 +196,11 @@ export class World {
     const index = this.index(x, y);
     if (index < 0) return false;
     this._validateMaterial(material);
-    properties(props);
+    properties(props, Boolean(this.energy));
     const defaults = MATERIALS[material].defaults ?? {};
     return this.transform(index, material, {
       temperature: AMBIENT_TEMPERATURE, signal: 0, state: 0, resource: 0,
-      orientation: 0, program: 0, ...defaults, ...props,
+      orientation: 0, program: 0, ...(this.energy ? { energy: 0 } : {}), ...defaults, ...props,
     }, 'editor');
   }
 
@@ -159,11 +216,12 @@ export class World {
   transform(index, material, props = {}, reason = 'transition') {
     integer(index, 0, this.size - 1, 'cell index');
     this._validateMaterial(material);
-    properties(props);
+    properties(props, Boolean(this.energy));
     accountingReason(reason);
     const oldMaterial = this.material[index];
     const oldResource = this.resource[index];
     const oldTemperature = this.temperature[index];
+    const oldEnergy = this.energy?.[index] ?? 0;
     let changed = oldMaterial !== material;
     for (const key of Object.keys(props)) {
       if (this[key][index] !== props[key]) changed = true;
@@ -185,6 +243,12 @@ export class World {
       resource: this.resource[index] - oldResource,
       heat: this.temperature[index] - oldTemperature,
     });
+    if (this.energy && this.energy[index] !== oldEnergy) {
+      const change = this.energy[index] - oldEnergy;
+      this._energyExpected += change;
+      if (change > 0) this.energyStats.input += change;
+      else this.energyStats.removed -= change;
+    }
     this.markChanged(index);
     return true;
   }
@@ -275,6 +339,11 @@ export class World {
       this[field][a] = this[field][b];
       this[field][b] = value;
     }
+    if (this.energy) {
+      const value = this.energy[a];
+      this.energy[a] = this.energy[b];
+      this.energy[b] = value;
+    }
     this._revision[a]++;
     this._revision[b]++;
     if (this._inStep) {
@@ -288,10 +357,15 @@ export class World {
   }
 
   /** Bounded, simultaneous actuator request; a true return means queued, not moved. */
-  queueMove(source, destination, { priority = 1, reason = 'actuator', maxDistance = 2 } = {}) {
+  queueMove(source, destination, { priority = 1, reason = 'actuator', maxDistance = 2,
+    energySource = -1, energyCost = 8 } = {}) {
     if (!this._inStep) throw new Error('queueMove is only valid while a system is stepping');
     integer(priority, 0, 255, 'move priority');
     integer(maxDistance, 1, 2, 'move distance');
+    if (this.energy) {
+      integer(energySource, 0, this.size - 1, 'actuator energy source');
+      integer(energyCost, 1, 65535, 'actuator energy cost');
+    }
     if (!Number.isInteger(source) || !Number.isInteger(destination) || source < 0 || destination < 0 ||
       source >= this.size || destination >= this.size || source === destination) return false;
     const distance = Math.abs(source % this.width - destination % this.width) +
@@ -300,7 +374,8 @@ export class World {
       this.material[destination] !== MAT.EMPTY) return false;
     if (this._queuedMoves.length >= this.size * 2) return false;
     this._queuedMoves.push({ source, destination, priority, reason,
-      sourceRevision: this._revision[source], destinationRevision: this._revision[destination] });
+      sourceRevision: this._revision[source], destinationRevision: this._revision[destination],
+      energySource, energyCost, energyRevision: this.energy ? this._revision[energySource] : 0 });
     return true;
   }
 
@@ -390,8 +465,9 @@ export class World {
         materialMismatches.push({ material: id, actual: measurement.counts[id], expected: this._inventory[id] });
       }
     }
-    return { ok: Object.values(delta).every((value) => value === 0) && materialMismatches.length === 0,
-      actual, expected: { ...this._expected }, delta, materialMismatches };
+    const energy = this.energy ? this.energyAudit() : null;
+    return { ok: Object.values(delta).every((value) => value === 0) && materialMismatches.length === 0 && (!energy || energy.ok),
+      actual, expected: { ...this._expected }, delta, materialMismatches, ...(energy ? { energy } : {}) };
   }
 
   /** Rebuild diagnostic indexes after a validated serialized state is installed. */
@@ -409,6 +485,10 @@ export class World {
     }
     this._expected = { cells: this.size - this._inventory[MAT.EMPTY], resource, heat };
     this.ledger = { byReason: Object.create(null), moves: 0, transformations: 0 };
+    if (this.energy) {
+      this._energyExpected = this.energy.reduce((sum, value) => sum + value, 0);
+      this.energyStats = this._newEnergyStats(this._energyExpected);
+    }
     this.wakeAll();
     this.dirtyChunks.fill(1);
     this._revision.fill(0);
@@ -418,9 +498,9 @@ export class World {
   rebaseAccounting() { this.rebuildAccounting(); }
 
   memoryUsage() {
-    const stateBytes = CELL_FIELDS.reduce((sum, field) => sum + this[field].byteLength, 0);
+    const stateBytes = CELL_FIELDS.reduce((sum, field) => sum + this[field].byteLength, 0) + (this.energy?.byteLength ?? 0);
     const scratchBytes = Object.entries(this).reduce((sum, [key, value]) =>
-      sum + (!CELL_FIELDS.includes(key) && ArrayBuffer.isView(value) ? value.byteLength : 0), 0);
+      sum + (key !== 'energy' && !CELL_FIELDS.includes(key) && ArrayBuffer.isView(value) ? value.byteLength : 0), 0);
     return { stateBytes, scratchBytes, typedArrayBytes: stateBytes + scratchBytes,
       stateBytesPerCell: stateBytes / this.size };
   }
@@ -428,7 +508,8 @@ export class World {
   /** Canonical little-endian FNV-1a64 checkpoint, not a cryptographic signature. */
   hash() {
     const hasher = new StateHasher();
-    hasher.string('MATERIAL-MACHINE/state/v1').u32(this.width).u32(this.height).u32(this.seed);
+    hasher.string(this.energy ? 'MATERIAL-MACHINE/state/v2/finite-energy' : 'MATERIAL-MACHINE/state/v1')
+      .u32(this.width).u32(this.height).u32(this.seed);
     hasher.u32(this.tickCount >>> 0).u32(Math.floor(this.tickCount / 0x100000000));
     for (const field of CELL_FIELDS) {
       hasher.string(field);
@@ -440,6 +521,10 @@ export class World {
       }
     }
     hasher.string(canonicalJSON(this.programs));
+    if (this.energy) {
+      hasher.string('energy');
+      for (const value of this.energy) hasher.byte(value).byte(value >>> 8);
+    }
     return hasher.digest();
   }
 }
