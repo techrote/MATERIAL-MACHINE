@@ -28,16 +28,16 @@ try{
  }
  await page.click('#blank-workshop');await page.fill('#blank-width','32');await page.fill('#blank-height','24');await page.selectOption('#blank-energy','finite');await page.click('#blank-form button[type="submit"]');
  await page.click(`[data-material="${MAT.BATTERY}"]`);await page.fill('#brush-energy','128');
- let box=await page.locator('#world').boundingBox();const point=(x,y)=>({x:box.x+(x+.5)/32*box.width,y:box.y+(y+.5)/24*box.height});let p=point(2,2);await page.mouse.click(p.x,p.y);
+ const paintAt=async(x,y)=>{const canvas=page.locator('#world');await canvas.scrollIntoViewIfNeeded();const box=await canvas.boundingBox();await canvas.click({position:{x:(x+.5)/32*box.width,y:(y+.5)/24*box.height}});};await paintAt(2,2);
  assert.equal(await page.evaluate(()=>materialLab.world.energy[materialLab.world.index(2,2)]),128);
  for(const [id,value]of [['selection-x','2'],['selection-y','2'],['selection-w','1'],['selection-h','1']])await page.fill('#'+id,value);
  await page.locator('#selection-h').dispatchEvent('change');await page.click('#copy-selection');await page.click('#rotate-blueprint');
- box=await page.locator('#world').boundingBox();p=point(6,5);await page.mouse.click(p.x,p.y);assert.equal(await page.evaluate(()=>materialLab.world.energy[materialLab.world.index(6,5)]),128);
- await page.selectOption('#workshop-tool','charge');await page.fill('#brush-energy','64');await page.mouse.click(p.x,p.y);assert.equal(await page.evaluate(()=>materialLab.world.energy[materialLab.world.index(6,5)]),64);
+ await paintAt(6,5);assert.equal(await page.evaluate(()=>materialLab.world.energy[materialLab.world.index(6,5)]),128);
+ await page.selectOption('#workshop-tool','charge');await page.fill('#brush-energy','64');await paintAt(6,5);assert.equal(await page.evaluate(()=>materialLab.world.energy[materialLab.world.index(6,5)]),64);
  const dl=page.waitForEvent('download');await page.click('#save-replay');const replayPath=resolve(out,'authored-input-replay.json');await(await dl).saveAs(replayPath);
  const replayDoc=JSON.parse(await readFile(replayPath,'utf8'));assert.equal(runReplay(replayDoc).hash,replayDoc.finalHash);check('real-paint-copy-rotate-stamp-charge-and-replay',{events:replayDoc.events.length});
  await page.click('#undo-edit');assert.equal(await page.evaluate(()=>materialLab.world.energy[materialLab.world.index(6,5)]),128);check('edit-undo');
- await page.click('#pin-machine');await page.selectOption('#workshop-tool','paint');await page.click(`[data-material="${MAT.WALL}"]`);box=await page.locator('#world').boundingBox();p=point(10,10);await page.mouse.click(p.x,p.y);await page.click('#step-many');
+ await page.click('#pin-machine');await page.selectOption('#workshop-tool','paint');await page.click(`[data-material="${MAT.WALL}"]`);await paintAt(10,10);await page.click('#step-many');
  assert.match(await page.locator('#machine-delta').textContent(),/changed sites/);check('independent-synchronized-baseline');await page.screenshot({path:resolve(out,'workshop.png'),fullPage:true});
  await page.click('#open-material-discovery');await page.selectOption('#material-discovery-domain','lift');await page.selectOption('#material-discovery-count','8');await page.click('#run-material-discovery');
  await page.waitForFunction(()=>document.querySelector('#material-discovery-status').textContent.includes('complete'),null,{timeout:120000});

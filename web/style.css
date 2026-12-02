@@ -31,3 +31,10 @@
 #blank-dialog{width:min(560px,94vw)}
 #blank-dialog input,#blank-dialog select{width:100%;margin:8px 0 14px}
 @media(max-width:900px){.discovery-cards{grid-template-columns:1fr}.discovery-options{grid-template-columns:repeat(2,minmax(0,1fr))}.transport-bar{flex-wrap:wrap}}
+
+/* Narrow layouts preserve readable controls without forcing document overflow. */
+.panel{min-width:0}
+.two-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:1180px){.right-rail{grid-template-columns:repeat(4,minmax(0,1fr))}.right-rail button{white-space:normal}}
+@media(max-width:760px){.left-rail,.right-rail{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.section-label{letter-spacing:.7px}.right-rail .section-label{flex-wrap:wrap}}
+@media(max-width:540px){.left-rail,.right-rail{grid-template-columns:minmax(0,1fr)}.palette{max-height:260px}.scene-panel{grid-column:auto}.workshop-panel .scene-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.workshop-panel .scene-actions button{white-space:normal}.dialog-heading{gap:8px}dialog{padding:18px}.dialog-footer{flex-wrap:wrap}}
