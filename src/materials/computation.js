@@ -1,14 +1,17 @@
-import { MAT } from '../core/materials.js';
+import { MAT, MATERIALS } from '../core/materials.js';
+import { vesselPorts } from './morphogenesis.js';
 
 export const SIGNAL_HIGH = 128;
 export const SIGNAL_MAX = 255;
 export const MAX_PROGRAMS = 256;
 export const MAX_INSTRUCTIONS = 16;
 export const SENSOR_MODE = Object.freeze({ CONTACT: 0, HOT: 1, WATER: 2, RESOURCE: 3, COLD: 4 });
+export const PROBE_MODE = Object.freeze({ ENERGY: 0, FILL: 1 });
 
 const EMITTERS = new Set([
   MAT.WIRE, MAT.SOURCE, MAT.SWITCH, MAT.NOT, MAT.AND, MAT.OR, MAT.XOR,
   MAT.LATCH, MAT.CLOCK, MAT.SENSOR, MAT.PROGRAM, MAT.TISSUE, MAT.THRESHOLD, MAT.SPLITTER,
+  MAT.VESSEL, MAT.PROBE,
 ]);
 const PORTS = Object.freeze({ front: 0, right: 1, back: 2, left: 3 });
 const REGISTERS = new Set(['a', 'b']);
@@ -19,6 +22,8 @@ const OWN_KEYS = Object.freeze({
   temperature: ['op', 'reg', 'port'],
   material: ['op', 'reg', 'port'],
   resource: ['op', 'reg', 'port'],
+  energy: ['op', 'reg', 'port'],
+  add: ['op', 'reg', 'value'],
   state: ['op', 'reg'],
   compare: ['op', 'reg', 'relation', 'value'],
   and: ['op'], or: ['op'], xor: ['op'], not: ['op', 'reg'],
@@ -128,6 +133,7 @@ export function relativeDirection(orientation, port) {
 export function emitsToward(world, index, direction) {
   if (index < 0 || !EMITTERS.has(world.material[index])) return false;
   const facing = world.orientation[index] & 3;
+  if (world.material[index] === MAT.VESSEL) return Boolean(vesselPorts(world, index) & (1 << direction));
   return world.material[index] === MAT.SPLITTER
     ? direction !== ((facing + 2) & 3)
     : direction === facing;
@@ -163,7 +169,7 @@ function requestPump(context, enabled) {
   const destination = world.neighbor(index, facing);
   if (source < 0 || destination < 0 || world.material[destination] !== MAT.EMPTY) return;
   if (![MAT.WATER, MAT.ACID, MAT.NUTRIENT].includes(world.material[source])) return;
-  if (world.queueMove(source, destination, { priority: 2, reason: 'pump', maxDistance: 2 })) {
+  if (world.queueMove(source, destination, { priority: 2, reason: 'pump', maxDistance: 2, energySource: index, energyCost: 8 })) {
     context.stats.actuatorRequests += 1;
   }
 }
@@ -175,7 +181,7 @@ function requestPiston(context, enabled) {
   const destination = source < 0 ? -1 : world.neighbor(source, facing);
   if (source < 0 || destination < 0 || world.material[destination] !== MAT.EMPTY) return;
   if (![MAT.SAND, MAT.WATER, MAT.ACID, MAT.NUTRIENT, MAT.SALT, MAT.ASH, MAT.BRITTLE].includes(world.material[source])) return;
-  if (world.queueMove(source, destination, { priority: 2, reason: 'piston', maxDistance: 1 })) {
+  if (world.queueMove(source, destination, { priority: 2, reason: 'piston', maxDistance: 1, energySource: index, energyCost: 4 })) {
     context.stats.actuatorRequests += 1;
   }
 }
@@ -187,9 +193,39 @@ function requestConveyor(context, enabled) {
   const destination = source < 0 ? -1 : world.neighbor(source, facing);
   if (source < 0 || destination < 0 || world.material[destination] !== MAT.EMPTY) return;
   if (![MAT.SAND, MAT.WATER, MAT.ACID, MAT.NUTRIENT, MAT.SALT, MAT.ASH].includes(world.material[source])) return;
-  if (world.queueMove(source, destination, { priority: 2, reason: 'conveyor', maxDistance: 1 })) {
+  if (world.queueMove(source, destination, { priority: 2, reason: 'conveyor', maxDistance: 1, energySource: index, energyCost: 4 })) {
     context.stats.actuatorRequests += 1;
   }
+}
+
+/** A bounded local material comparison chooses one of two physical outlets. */
+function requestSorter(context, enabled) {
+  if (!enabled) return;
+  const { world, index, facing } = context;
+  const source = world.neighbor(index, (facing + 2) & 3);
+  if (source < 0 || world.material[source] === MAT.EMPTY) return;
+  const sourceMaterial = world.material[source];
+  if (MATERIALS[sourceMaterial].motion === 'static' && sourceMaterial !== MAT.NUTRIENT) return;
+  const direction = sourceMaterial === world.program[index] ? facing : (facing + 1) & 3;
+  const destination = world.neighbor(index, direction);
+  if (destination < 0 || world.material[destination] !== MAT.EMPTY) return;
+  if (world.queueMove(source, destination, { priority: 2, reason: 'material-routing', maxDistance: 2,
+    energySource: index, energyCost: 8 })) context.stats.actuatorRequests++;
+}
+
+function requestShuttle(context) {
+  const forward = portInput(context, 'left') >= SIGNAL_HIGH;
+  const backward = portInput(context, 'right') >= SIGNAL_HIGH;
+  if (forward === backward) return 0;
+  const { world, index, facing } = context;
+  const direction = forward ? facing : (facing + 2) & 3;
+  const source = world.neighbor(index, (direction + 2) & 3);
+  const destination = world.neighbor(index, direction);
+  if (source >= 0 && destination >= 0 && world.material[source] !== MAT.EMPTY
+    && (MATERIALS[world.material[source]].motion !== 'static' || world.material[source] === MAT.NUTRIENT)
+    && world.queueMove(source, destination, { priority: 2, reason: 'material-shuttle', maxDistance: 2,
+      energySource: index, energyCost: 8 })) context.stats.actuatorRequests++;
+  return 255;
 }
 
 const comparisons = Object.freeze({
@@ -230,6 +266,12 @@ function evaluateProgram(context) {
         break;
       case 'state': value = state; assign = true; break;
       case 'compare': value = comparisons[instruction.relation](value, instruction.value) ? 255 : 0; assign = true; break;
+      case 'energy':
+        neighbor = sensedIndex(context, instruction.port);
+        value = neighbor < 0 || !world.energy ? 0 : world.energy[neighbor];
+        assign = true;
+        break;
+      case 'add': value = Math.max(-32768, Math.min(65535, value + instruction.value)); assign = true; break;
       case 'not': value = value >= SIGNAL_HIGH ? 0 : 255; assign = true; break;
       case 'and': a = a >= SIGNAL_HIGH && b >= SIGNAL_HIGH ? 255 : 0; break;
       case 'or': a = a >= SIGNAL_HIGH || b >= SIGNAL_HIGH ? 255 : 0; break;
@@ -268,10 +310,39 @@ function sensor(context) {
   }
 }
 
+// New sensor vocabulary has its own material identity. Historically unknown
+// SENSOR program bytes remain inert, including in accepted version-1 worlds.
+function probe(context) {
+  const { world, index } = context;
+  const neighbor = sensedIndex(context);
+  if (neighbor < 0) return 0;
+  const threshold = world.state[index] || 1;
+  switch (world.program[index]) {
+    case PROBE_MODE.ENERGY: return world.energy && world.energy[neighbor] >= threshold ? 255 : 0;
+    case PROBE_MODE.FILL: {
+      let occupied = Number(world.material[neighbor] === MAT.WATER);
+      for (let direction = 0; direction < 4; direction++) {
+        const adjacent = world.neighbor(neighbor, direction);
+        if (adjacent >= 0 && world.material[adjacent] === MAT.WATER) occupied++;
+      }
+      return occupied >= threshold ? 255 : 0;
+    }
+    default: return 0;
+  }
+}
+
 const RULES = new Map([
   [MAT.SOURCE, (c) => c.world.state[c.index] & 1 ? 255 : 0],
   [MAT.WIRE, (c) => Math.max(0, maxInput(c, true) - 1)],
   [MAT.TISSUE, (c) => Math.max(0, maxInput(c, true) - 1)],
+  [MAT.VESSEL, (c) => {
+    const mask = vesselPorts(c.world, c.index);
+    let incoming = 0;
+    for (let d = 0; d < 4; d++) if (!(mask & (1 << d))) {
+      incoming = Math.max(incoming, signalAtPort(c.world, c.signals, c.index, d));
+    }
+    return Math.max(0, incoming - 1);
+  }],
   [MAT.SPLITTER, (c) => Math.max(0, portInput(c, 'back') - 1)],
   [MAT.SWITCH, (c) => c.world.state[c.index] & 1 ? Math.max(0, maxInput(c, true) - 1) : 0],
   [MAT.NOT, (c) => portInput(c, 'back') >= SIGNAL_HIGH ? 0 : 255],
@@ -293,6 +364,7 @@ const RULES = new Map([
     return c.world.tickCount % (2 * halfPeriod) < halfPeriod ? 255 : 0;
   }],
   [MAT.SENSOR, sensor],
+  [MAT.PROBE, probe],
   [MAT.HEATER, (c) => maxInput(c)],
   [MAT.COOLER, (c) => maxInput(c)],
   [MAT.PUMP, (c) => {
@@ -310,18 +382,26 @@ const RULES = new Map([
     requestConveyor(c, signal >= SIGNAL_HIGH);
     return signal;
   }],
+  [MAT.SORTER, (c) => {
+    const signal = maxInput(c);
+    requestSorter(c, !(c.world.state[c.index] & 1) || signal >= SIGNAL_HIGH);
+    return signal;
+  }],
+  [MAT.SHUTTLE, requestShuttle],
   [MAT.PROGRAM, evaluateProgram],
 ]);
 
 /** One synchronous material-information phase, downstream of kernel physics. */
-export function createComputationSystem() {
+export function createComputationSystem({ mode = 'adaptive' } = {}) {
+  if (!['adaptive', 'dense', 'active'].includes(mode)) throw new TypeError('Computation mode must be adaptive, dense or active');
   let previousPrograms;
   let validatedPrograms = [];
   let oldSignals;
   let nextSignals;
+  let workIndices;
   return {
     id: 'computation',
-    scratchBytes: () => (oldSignals?.byteLength ?? 0) + (nextSignals?.byteLength ?? 0),
+    scratchBytes: () => (oldSignals?.byteLength ?? 0) + (nextSignals?.byteLength ?? 0) + (workIndices?.byteLength ?? 0),
     step(world) {
       if (oldSignals?.length !== world.size) {
         oldSignals = new Uint8Array(world.size);
@@ -332,33 +412,58 @@ export function createComputationSystem() {
         world.programs = validatedPrograms;
         previousPrograms = validatedPrograms;
       }
-      oldSignals.set(world.signal);
-      nextSignals.fill(0);
-      const stats = { computationCells: 0, signalChanges: 0, programmedCells: 0, instructions: 0, missingPrograms: 0, actuatorRequests: 0 };
+      const dense = mode === 'dense' || (mode === 'adaptive' && world.metrics.activeChunks * 2 >= world.chunkCount);
+      const stats = { computationCells: 0, computationVisited: 0, computationModeUsed: dense ? 'dense' : 'active',
+        signalChanges: 0, programmedCells: 0, instructions: 0, missingPrograms: 0, actuatorRequests: 0 };
       const context = { world, signals: oldSignals, programs: validatedPrograms, stats, index: 0, facing: 0 };
-      for (let i = 0; i < world.size; i += 1) {
+      const evaluate = (i) => {
         const rule = RULES.get(world.material[i]);
-        if (!rule) continue;
+        if (!rule) { nextSignals[i] = 0; return; }
         context.index = i;
         context.facing = world.orientation[i] & 3;
         stats.computationCells += 1;
         if (world.material[i] === MAT.PROGRAM) stats.programmedCells += 1;
         nextSignals[i] = rule(context);
-      }
-      for (let i = 0; i < world.size; i += 1) {
-        if (world.signal[i] === nextSignals[i]) continue;
+      };
+      const commit = (i) => {
+        if (world.signal[i] === nextSignals[i]) return;
         world.signal[i] = nextSignals[i];
         world.markChanged(i);
         stats.signalChanges += 1;
+      };
+      if (dense) {
+        oldSignals.set(world.signal);
+        nextSignals.fill(0);
+        stats.computationVisited = world.size;
+        for (let i = 0; i < world.size; i++) evaluate(i);
+        for (let i = 0; i < world.size; i++) commit(i);
+      } else {
+        if (world.metrics.activeChunks === 0) {
+          Object.assign(world.metrics, stats);
+          return;
+        }
+        if (workIndices?.length !== world.size) workIndices = new Int32Array(world.size);
+        let count = 0;
+        // An inactive signal is a settled fixed point. Any supported scalar or
+        // material edit wakes its chunk and halo before this frozen work set.
+        // Capture every participating previous value before evaluating any rule.
+        world.forEachActiveCell(i => {
+          stats.computationVisited++;
+          if (!RULES.has(world.material[i]) && world.signal[i] === 0) return;
+          workIndices[count++] = i;
+          oldSignals[i] = world.signal[i];
+        });
+        for (let n = 0; n < count; n++) evaluate(workIndices[n]);
+        for (let n = 0; n < count; n++) commit(workIndices[n]);
       }
       Object.assign(world.metrics, stats);
     },
   };
 }
 
-export function installComputation(world) {
+export function installComputation(world, options = {}) {
   if (world.programs === undefined) world.programs = DEFAULT_PROGRAMS;
-  world.addSystem(createComputationSystem());
+  world.addSystem(createComputationSystem(options));
   return world;
 }
 

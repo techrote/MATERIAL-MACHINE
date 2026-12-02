@@ -3,8 +3,9 @@ import { FOUNDATION_EXPERIMENTS } from './foundations.js';
 import { CIRCUIT_EXPERIMENTS } from './circuits.js';
 import { organismExperiments } from './organisms.js';
 import { MECHANICAL_EXPERIMENTS } from './mechanical.js';
+import { RENAISSANCE_EXPERIMENTS } from './renaissance.js';
 
-export const EXPERIMENTS = Object.freeze([...CIRCUIT_EXPERIMENTS, ...MECHANICAL_EXPERIMENTS, ...organismExperiments, ...FOUNDATION_EXPERIMENTS]);
+export const EXPERIMENTS = Object.freeze([...RENAISSANCE_EXPERIMENTS, ...CIRCUIT_EXPERIMENTS, ...MECHANICAL_EXPERIMENTS, ...organismExperiments, ...FOUNDATION_EXPERIMENTS]);
 export function getExperiment(id) {
   const experiment = EXPERIMENTS.find(e => e.id === id);
   if (!experiment) throw new Error(`Unknown experiment: ${id}`);
@@ -12,7 +13,8 @@ export function getExperiment(id) {
 }
 export function instantiateExperiment(id, options = {}) {
   const experiment = typeof id === 'string' ? getExperiment(id) : id;
-  const world = createWorld({ width: experiment.width, height: experiment.height, seed: experiment.seed, ...options, programs: options.programs ?? experiment.programs });
+  const world = createWorld({ width: experiment.width, height: experiment.height, seed: experiment.seed,
+    energyMode: experiment.energyMode ?? 'ideal', ...options, programs: options.programs ?? experiment.programs });
   experiment.setup(world);
   return { world, experiment };
 }

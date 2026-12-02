@@ -30,7 +30,17 @@ function thermal(world) {
     if ((id === MAT.HEATER || id === MAT.COOLER) &&
       (world.program[i] === 0 || world.signal[i] >= 128)) {
       const power = Math.min(64, world.state[i] || 16) * (id === MAT.HEATER ? 1 : -1);
-      const result = clampTemperature(temperature[i] + power);
+      let result = clampTemperature(temperature[i] + power);
+      if (world.energy && result !== temperature[i]) {
+        const paid = Math.min(Math.abs(result - temperature[i]), world.energy[i]);
+        if (paid === 0) {
+          world.metrics.energyDenied++;
+          world.energyStats.deniedActuations++;
+          return;
+        }
+        world.consumeEnergy(i, paid, { kind: 'thermal' });
+        result = temperature[i] + Math.sign(power) * paid;
+      }
       if (result !== temperature[i]) {
         injected += result - temperature[i];
         temperature[i] = result;
@@ -226,6 +236,11 @@ export function commitMoves(world, moves, actuator = false) {
     if (world._movedEpoch[source] === epoch || world._movedEpoch[destination] === epoch ||
       world._revision[source] !== move.sourceRevision || world._revision[destination] !== move.destinationRevision ||
       world.material[source] === MAT.EMPTY || world.material[destination] !== MAT.EMPTY) {
+      world.metrics.rejectedMoves++;
+      continue;
+    }
+    if (world.energy && (world._revision[move.energySource] !== move.energyRevision ||
+      !world.consumeEnergy(move.energySource, move.energyCost, { dissipation: Math.floor(move.energyCost / 4) }))) {
       world.metrics.rejectedMoves++;
       continue;
     }

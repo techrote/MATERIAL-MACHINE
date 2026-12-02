@@ -3,7 +3,7 @@ import { MATERIALS, MAT, DX, DY } from '../src/core/materials.js';
 const colors = MATERIALS.map(m => [1, 3, 5].map(p => parseInt(m.color.slice(p, p + 2), 16)));
 const directed = new Set([MAT.WIRE, MAT.SOURCE, MAT.SWITCH, MAT.NOT, MAT.AND, MAT.OR, MAT.XOR,
   MAT.LATCH, MAT.CLOCK, MAT.SENSOR, MAT.PUMP, MAT.PISTON, MAT.PROGRAM, MAT.TISSUE,
-  MAT.TIP, MAT.CONVEYOR, MAT.THRESHOLD, MAT.SPLITTER]);
+  MAT.TIP, MAT.CONVEYOR, MAT.THRESHOLD, MAT.SPLITTER, MAT.SORTER, MAT.VESSEL, MAT.GROWTH_APEX, MAT.SCAFFOLD, MAT.SHUTTLE, MAT.PROBE]);
 
 /** Read-only presentation: this class never changes authoritative world state. */
 export class WorldRenderer {
@@ -31,7 +31,7 @@ export class WorldRenderer {
     return { x: Math.floor((event.clientX - rect.left) * world.width / rect.width),
       y: Math.floor((event.clientY - rect.top) * world.height / rect.height) };
   }
-  render(world, { overlay = 'material', grid = false, chunks = false, annotations = [], probe = null } = {}) {
+  render(world, { overlay = 'material', grid = false, chunks = false, annotations = [], probe = null, selection = null, stamp = null } = {}) {
     const start = performance.now();
     if (!this.pixels || this.buffer.width !== world.width || this.buffer.height !== world.height) this.resize(world);
     const data = this.pixels.data;
@@ -48,6 +48,9 @@ export class WorldRenderer {
       } else if (overlay === 'resource') {
         const q = Math.min(1, Math.log2(1 + world.resource[i]) / 9);
         r = 25 + q * 190; g = 35 + q * 210; b = 30 + q * 95;
+      } else if (overlay === 'energy') {
+        const q = Math.min(1,Math.log2(1+(world.energy?.[i]??0))/10);
+        r=22+q*225;g=25+q*185;b=40+q*65;
       } else if (overlay === 'activity') {
         const x = i % world.width, y = Math.floor(i / world.width);
         const c = Math.floor(y / world.chunkSize) * world.chunkColumns + Math.floor(x / world.chunkSize);
@@ -88,6 +91,20 @@ export class WorldRenderer {
     if (probe && world.index(probe.x, probe.y) >= 0) {
       ctx.strokeStyle = '#fff0bd'; ctx.lineWidth = 1.5;
       ctx.strokeRect(probe.x * s - 1, probe.y * s - 1, s + 2, s + 2);
+    }
+    if (selection) {
+      ctx.strokeStyle='#fff0bd';ctx.fillStyle='#fff0bd18';ctx.lineWidth=2;
+      ctx.fillRect(selection.x*s,selection.y*s,selection.width*s,selection.height*s);
+      ctx.strokeRect(selection.x*s,selection.y*s,selection.width*s,selection.height*s);
+    }
+    if(stamp){
+      const b=stamp.blueprint;ctx.globalAlpha=.5;
+      for(let y=0;y<b.height;y++)for(let x=0;x<b.width;x++){
+        const cell=b.cells[y*b.width+x];if(cell[0]===MAT.EMPTY)continue;
+        const color=colors[cell[0]];ctx.fillStyle=`rgb(${color.join(',')})`;
+        ctx.fillRect((stamp.x+x)*s,(stamp.y+y)*s,s,s);
+      }
+      ctx.globalAlpha=1;ctx.strokeStyle='#d8e6b0';ctx.lineWidth=2;ctx.strokeRect(stamp.x*s,stamp.y*s,b.width*s,b.height*s);
     }
     this.frameMs = performance.now() - start;
   }

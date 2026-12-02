@@ -1,12 +1,14 @@
 import { World } from './core/world.js';
 import { installComputation, validatePrograms, DEFAULT_PROGRAMS } from './materials/computation.js';
 import { installActiveMatter } from './materials/active.js';
+import { installEnergy } from './materials/energy.js';
 
 /** All executable paths assemble the same deterministic phase order here. */
 export function createWorld(options = {}) {
   const world = new World(options);
   world.programs = validatePrograms(options.programs ?? DEFAULT_PROGRAMS);
-  installComputation(world);
+  installEnergy(world);
+  installComputation(world, { mode: options.computationMode ?? 'adaptive' });
   installActiveMatter(world);
   return world;
 }
