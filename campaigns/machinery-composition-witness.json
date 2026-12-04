@@ -1,0 +1,247 @@
+{
+  "schema": "material-machine/composition-witness/v1",
+  "base": "cbd24587948f37b1bba7abc85c90a0fc56660477",
+  "method": "Exact published candidate and base engine modules plus composition module executed through in-memory JavaScript import/export adapter. Traversal counts are deterministic measured quantities; wall-clock timing deliberately omitted.",
+  "rows": [
+    {
+      "id": "sparse-256",
+      "width": 256,
+      "height": 256,
+      "seed": 8101,
+      "ticks": 96,
+      "machines": 1,
+      "parity": true,
+      "audit": true,
+      "accounting": true,
+      "localMismatches": 0,
+      "expected": {
+        "actuations": 8,
+        "debit": 64,
+        "work": 48,
+        "dissipation": 16,
+        "converted": 0,
+        "tokens": 1,
+        "stored": 0
+      },
+      "observed": {
+        "actuations": 8,
+        "debit": 64,
+        "work": 48,
+        "dissipation": 16,
+        "converted": 0,
+        "tokens": 1,
+        "stored": 0
+      },
+      "metrics": [
+        {
+          "mode": "adaptive",
+          "sleeping": true,
+          "visited": 347648,
+          "activeChunks": 1358,
+          "denseTicks": 2
+        },
+        {
+          "mode": "dense",
+          "sleeping": true,
+          "visited": 6291456,
+          "activeChunks": 1358,
+          "denseTicks": 96
+        },
+        {
+          "mode": "dense",
+          "sleeping": false,
+          "visited": 6291456,
+          "activeChunks": 24576,
+          "denseTicks": 96
+        }
+      ],
+      "checkpoints": [
+        {
+          "tick": 32,
+          "hashes": [
+            "057314b4636e0b38",
+            "057314b4636e0b38",
+            "057314b4636e0b38"
+          ]
+        },
+        {
+          "tick": 64,
+          "hashes": [
+            "3c91fce8b554f198",
+            "3c91fce8b554f198",
+            "3c91fce8b554f198"
+          ]
+        },
+        {
+          "tick": 96,
+          "hashes": [
+            "ac4a9f21e94ef5f8",
+            "ac4a9f21e94ef5f8",
+            "ac4a9f21e94ef5f8"
+          ]
+        }
+      ],
+      "ok": true
+    },
+    {
+      "id": "modular-bank-128",
+      "width": 128,
+      "height": 128,
+      "seed": 8101,
+      "ticks": 96,
+      "machines": 8,
+      "parity": true,
+      "audit": true,
+      "accounting": true,
+      "localMismatches": 0,
+      "expected": {
+        "actuations": 21,
+        "debit": 140,
+        "work": 105,
+        "dissipation": 35,
+        "converted": 32,
+        "tokens": 7,
+        "stored": 216
+      },
+      "observed": {
+        "actuations": 21,
+        "debit": 140,
+        "work": 105,
+        "dissipation": 35,
+        "converted": 32,
+        "tokens": 7,
+        "stored": 216
+      },
+      "metrics": [
+        {
+          "mode": "adaptive",
+          "sleeping": true,
+          "visited": 318208,
+          "activeChunks": 1243,
+          "denseTicks": 2
+        },
+        {
+          "mode": "dense",
+          "sleeping": true,
+          "visited": 1572864,
+          "activeChunks": 1243,
+          "denseTicks": 96
+        },
+        {
+          "mode": "dense",
+          "sleeping": false,
+          "visited": 1572864,
+          "activeChunks": 6144,
+          "denseTicks": 96
+        }
+      ],
+      "checkpoints": [
+        {
+          "tick": 32,
+          "hashes": [
+            "4164e0f77570f57e",
+            "4164e0f77570f57e",
+            "4164e0f77570f57e"
+          ]
+        },
+        {
+          "tick": 64,
+          "hashes": [
+            "e3316388eb03dd5e",
+            "e3316388eb03dd5e",
+            "e3316388eb03dd5e"
+          ]
+        },
+        {
+          "tick": 96,
+          "hashes": [
+            "95b2ad6ffcaa0abe",
+            "95b2ad6ffcaa0abe",
+            "95b2ad6ffcaa0abe"
+          ]
+        }
+      ],
+      "ok": true
+    },
+    {
+      "id": "populated-128",
+      "width": 128,
+      "height": 128,
+      "seed": 8101,
+      "ticks": 96,
+      "machines": 64,
+      "parity": true,
+      "audit": true,
+      "accounting": true,
+      "localMismatches": 0,
+      "expected": {
+        "actuations": 168,
+        "debit": 1120,
+        "work": 840,
+        "dissipation": 280,
+        "converted": 256,
+        "tokens": 56,
+        "stored": 1728
+      },
+      "observed": {
+        "actuations": 168,
+        "debit": 1120,
+        "work": 840,
+        "dissipation": 280,
+        "converted": 256,
+        "tokens": 56,
+        "stored": 1728
+      },
+      "metrics": [
+        {
+          "mode": "adaptive",
+          "sleeping": true,
+          "visited": 1572864,
+          "activeChunks": 6144,
+          "denseTicks": 96
+        },
+        {
+          "mode": "dense",
+          "sleeping": true,
+          "visited": 1572864,
+          "activeChunks": 6144,
+          "denseTicks": 96
+        },
+        {
+          "mode": "dense",
+          "sleeping": false,
+          "visited": 1572864,
+          "activeChunks": 6144,
+          "denseTicks": 96
+        }
+      ],
+      "checkpoints": [
+        {
+          "tick": 32,
+          "hashes": [
+            "a3e5b5c7558d1228",
+            "a3e5b5c7558d1228",
+            "a3e5b5c7558d1228"
+          ]
+        },
+        {
+          "tick": 64,
+          "hashes": [
+            "561010e155e534c8",
+            "561010e155e534c8",
+            "561010e155e534c8"
+          ]
+        },
+        {
+          "tick": 96,
+          "hashes": [
+            "d1640219ad7e5168",
+            "d1640219ad7e5168",
+            "d1640219ad7e5168"
+          ]
+        }
+      ],
+      "ok": true
+    }
+  ]
+}
