@@ -1,0 +1,109 @@
+{
+  "schema": "material-machine/autonomous-machinery-summary/v1",
+  "base": "59bcca5890cbc273b255546a05aff9cef3eed411",
+  "method": "Exact-base module bodies and candidate experiment module executed in a JavaScript import/export adapter with UTF-8 TextEncoder polyfill; no native Node/browser execution. The full row-level ledger can be regenerated with tools/qualify-autonomous-machinery.mjs.",
+  "seeds": [
+    8101,
+    8102,
+    93421
+  ],
+  "variants": [
+    "operation",
+    "causal-control",
+    "no-actuator-budget"
+  ],
+  "traversals": [
+    "adaptive sleeping",
+    "dense unslept",
+    "explicit active sleeping"
+  ],
+  "results": {
+    "operationControlBudget": {
+      "passed": 72,
+      "total": 72
+    },
+    "authoredBlueprintRoundTrip": {
+      "passed": 8,
+      "total": 8
+    },
+    "extended512Ticks": {
+      "passed": 8,
+      "total": 8
+    }
+  },
+  "predicateCorrection": "Initial campaign 39/72: test incorrectly equated useful transportWork and full actuator debit. Corrected to assert both useful work and dissipation (quarter of debit); no engine rule changed.",
+  "observedRepresentativeOperation": [
+    {
+      "id": "assembly-conveyor",
+      "seed": 8101,
+      "actuations": 6,
+      "work": 18,
+      "dissipation": 6,
+      "debit": 24,
+      "stored": 168
+    },
+    {
+      "id": "bounded-pusher",
+      "seed": 8101,
+      "actuations": 1,
+      "work": 3,
+      "dissipation": 1,
+      "debit": 4,
+      "stored": 0
+    },
+    {
+      "id": "reciprocating-shuttle",
+      "seed": 8101,
+      "actuations": 8,
+      "work": 48,
+      "dissipation": 16,
+      "debit": 64,
+      "stored": 0
+    },
+    {
+      "id": "serial-pump-cascade",
+      "seed": 8101,
+      "actuations": 2,
+      "work": 12,
+      "dissipation": 4,
+      "debit": 16,
+      "stored": 0
+    },
+    {
+      "id": "fuel-coupled-pump",
+      "seed": 8101,
+      "actuations": 1,
+      "work": 6,
+      "dissipation": 2,
+      "debit": 8,
+      "stored": 24
+    },
+    {
+      "id": "dual-key-interlock",
+      "seed": 8101,
+      "actuations": 1,
+      "work": 6,
+      "dissipation": 2,
+      "debit": 8,
+      "stored": 0
+    },
+    {
+      "id": "contact-feedback-feeder",
+      "seed": 8101,
+      "actuations": 1,
+      "work": 6,
+      "dissipation": 2,
+      "debit": 8,
+      "stored": 8
+    },
+    {
+      "id": "reserve-permission-gate",
+      "seed": 8101,
+      "actuations": 1,
+      "work": 6,
+      "dissipation": 2,
+      "debit": 8,
+      "stored": 16
+    }
+  ]
+}

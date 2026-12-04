@@ -5,7 +5,9 @@ import { organismExperiments } from './organisms.js';
 import { MECHANICAL_EXPERIMENTS } from './mechanical.js';
 import { RENAISSANCE_EXPERIMENTS } from './renaissance.js';
 
-export const EXPERIMENTS = Object.freeze([...RENAISSANCE_EXPERIMENTS, ...CIRCUIT_EXPERIMENTS, ...MECHANICAL_EXPERIMENTS, ...organismExperiments, ...FOUNDATION_EXPERIMENTS]);
+import { AUTONOMOUS_MACHINES } from './autonomous-machines.js';
+
+export const EXPERIMENTS = Object.freeze([...AUTONOMOUS_MACHINES, ...RENAISSANCE_EXPERIMENTS, ...CIRCUIT_EXPERIMENTS, ...MECHANICAL_EXPERIMENTS, ...organismExperiments, ...FOUNDATION_EXPERIMENTS]);
 export function getExperiment(id) {
   const experiment = EXPERIMENTS.find(e => e.id === id);
   if (!experiment) throw new Error(`Unknown experiment: ${id}`);
